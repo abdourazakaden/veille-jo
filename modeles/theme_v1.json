@@ -1,0 +1,73 @@
+{
+  "version": "theme_v1",
+  "cree_le": "2026-12-19T18:33:48",
+  "algorithme": "TF-IDF + SVM calibré",
+  "themes": [
+    "Affaires étrangères",
+    "Commerce, industrie et investissement",
+    "Communication, culture, jeunesse et sports",
+    "Finances, budget et économie",
+    "Fonction publique et administration",
+    "Habitat, urbanisme et logement",
+    "Intérieur, défense et sécurité",
+    "Justice et affaires religieuses",
+    "Port, transports et infrastructures",
+    "Santé et affaires sociales",
+    "Travail, emploi et protection sociale",
+    "Éducation et enseignement supérieur",
+    "Énergie, eau, agriculture et environnement"
+  ],
+  "seuil_confiance": 0.35,
+  "donnees": {
+    "entrainement": 9823,
+    "test": 2456,
+    "graine": 42
+  },
+  "metriques_test": {
+    "accuracy": 0.8921,
+    "f1_macro": 0.8398
+  },
+  "confiance_moyenne_test": 0.8233,
+  "comparaison": [
+    {
+      "Modèle": "Référence naïve",
+      "Accuracy": 0.222,
+      "F1 macro": 0.028,
+      "Entraînement (s)": 3.766,
+      "Prédiction (ms/texte)": 0.331,
+      "Taille (Mo)": 1.2
+    },
+    {
+      "Modèle": "TF-IDF + Régression logistique",
+      "Accuracy": 0.889,
+      "F1 macro": 0.831,
+      "Entraînement (s)": 18.865,
+      "Prédiction (ms/texte)": 0.312,
+      "Taille (Mo)": 10.7
+    },
+    {
+      "Modèle": "TF-IDF + SVM linéaire",
+      "Accuracy": 0.899,
+      "F1 macro": 0.856,
+      "Entraînement (s)": 5.479,
+      "Prédiction (ms/texte)": 0.336,
+      "Taille (Mo)": 8.4
+    },
+    {
+      "Modèle": "TF-IDF + Naive Bayes",
+      "Accuracy": 0.852,
+      "F1 macro": 0.807,
+      "Entraînement (s)": 3.664,
+      "Prédiction (ms/texte)": 0.326,
+      "Taille (Mo)": 13.2
+    },
+    {
+      "Modèle": "TF-IDF + SVM calibré",
+      "Accuracy": 0.892,
+      "F1 macro": 0.84,
+      "Entraînement (s)": 7.622,
+      "Prédiction (ms/texte)": 0.328,
+      "Taille (Mo)": 21.2
+    }
+  ]
+}

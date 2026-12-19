@@ -1,0 +1,11 @@
+.venv/
+.git/
+.github/
+.vscode/
+donnees/
+notebooks/
+tests/
+deploiement/
+**/__pycache__/
+*.pdf
+.env

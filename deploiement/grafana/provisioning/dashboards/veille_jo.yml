@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: veille_jo
+    folder: Veille JO
+    type: file
+    options:
+      path: /var/lib/grafana/tableaux

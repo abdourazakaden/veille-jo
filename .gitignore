@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+donnees/*.db*
+donnees/*.csv
+.env
+.ipynb_checkpoints/
+construction_space/
+.pytest_cache/

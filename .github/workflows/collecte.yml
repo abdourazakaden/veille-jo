@@ -1,0 +1,22 @@
+# Collecte quotidienne de la version en ligne.
+# Le service gratuit de Render s'endort après 15 min sans visite : chaque matin à 7 h (heure de Djibouti),
+# GitHub le réveille et lui demande de collecter les nouveaux textes, de les classer et d'envoyer les alertes.
+name: Collecte quotidienne
+
+on:
+  schedule:
+    - cron: "0 4 * * *"          # 4 h UTC = 7 h à Djibouti
+  workflow_dispatch:             # bouton « Run workflow » pour lancer une collecte à la main
+
+jobs:
+  collecter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Réveiller le service
+        run: |
+          for i in $(seq 1 20); do curl -fs "${{ vars.URL_VEILLE_JO }}/api/sante" && exit 0; sleep 15; done
+          exit 1
+      - name: Lancer la collecte
+        run: |
+          curl -fsS -X POST -H "X-Token: ${{ secrets.VEILLE_JO_TOKEN_ADMIN }}" \
+               --max-time 900 "${{ vars.URL_VEILLE_JO }}/api/collecter"

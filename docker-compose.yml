@@ -1,0 +1,69 @@
+# Veille JO : les 6 services, lancés avec  docker compose up -d
+#   Interface : http://localhost:8501     API : http://localhost:8000/docs
+#   Grafana   : http://localhost:3000     Prometheus : http://localhost:9090
+
+x-commun: &commun
+  build: .
+  image: veille-jo:latest
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    VEILLE_JO_URL_API_INTERNE: http://api:8000
+  volumes:
+    - ./donnees:/app/donnees
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *commun
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/sante', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  interface:
+    <<: *commun
+    command: streamlit run interface/app.py --server.port 8501 --server.address 0.0.0.0 --browser.gatherUsageStats false
+    ports: ["8501:8501"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  collecteur:
+    <<: *commun
+    command: python -m scripts.collecteur
+    depends_on:
+      api: {condition: service_healthy}
+
+  bot:
+    <<: *commun
+    command: python -m bot.bot
+    restart: on-failure:3            # s'arrête proprement si TELEGRAM_TOKEN n'est pas renseigné
+    depends_on:
+      api: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    volumes:
+      - ./deploiement/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_MOT_DE_PASSE:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/tableaux/veille_jo.json
+    volumes:
+      - ./deploiement/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploiement/grafana/tableaux:/var/lib/grafana/tableaux:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped

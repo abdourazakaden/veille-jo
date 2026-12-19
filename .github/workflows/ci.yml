@@ -1,0 +1,53 @@
+# Intégration et déploiement continus de Veille JO (CI/CD)
+# À chaque envoi sur GitHub : tests (règles, API, non-régression du modèle), construction de l'image Docker,
+# puis test de l'image en ligne. Render ne redéploie que si tous ces contrôles sont verts (render.yaml).
+# Si un test échoue (par exemple un nouveau modèle moins bon), rien n'est déployé.
+name: CI/CD Veille JO
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt pytest==9.2.0 httpx==0.28.1
+      - name: Tests (règles, API, non-régression du modèle)
+        run: pytest -v
+
+  image-docker:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image
+        run: docker build -t veille-jo:${{ github.sha }} .
+      - name: Vérifier que l'API démarre dans le conteneur
+        run: |
+          mkdir -p donnees
+          docker run -d --name api -p 8000:8000 -v "$PWD/donnees:/app/donnees" veille-jo:${{ github.sha }}
+          for i in $(seq 1 20); do curl -fs http://localhost:8000/sante && exit 0; sleep 3; done
+          docker logs api; exit 1
+
+
+  image-en-ligne:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image Render
+        run: docker build -f en_ligne/Dockerfile -t veille-jo-en-ligne .
+      - name: Vérifier le site et l'API derrière nginx
+        run: |
+          docker run -d --name en-ligne -p 10000:10000 veille-jo-en-ligne
+          for i in $(seq 1 40); do curl -fs http://localhost:10000/api/sante && break; sleep 5; done
+          curl -fs http://localhost:10000/api/sante && curl -fs -o /dev/null http://localhost:10000/ \
+            || (docker logs en-ligne; exit 1)

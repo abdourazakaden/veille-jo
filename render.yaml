@@ -1,0 +1,17 @@
+# Déploiement de la version en ligne sur Render (offre gratuite).
+# Render reconstruit et redéploie l'image à chaque push sur main, seulement si GitHub Actions est vert.
+services:
+  - type: web
+    name: veille-jo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./en_ligne/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/sante
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: VEILLE_JO_TOKEN_ADMIN     # protège /api/collecter (à recopier dans les secrets GitHub)
+        sync: false
+      - key: TELEGRAM_TOKEN            # jeton du bot donné par @BotFather (facultatif)
+        sync: false

@@ -1,0 +1,8 @@
+# Notebooks et tests (en plus de requirements.txt)
+-r requirements.txt
+pytest==9.2.0
+httpx==0.28.1
+ipykernel
+matplotlib
+nbclient
+huggingface_hub==2.8.0
