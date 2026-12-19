@@ -32,8 +32,7 @@ jobs:
         run: docker build -t veille-jo:${{ github.sha }} .
       - name: Vérifier que l'API démarre dans le conteneur
         run: |
-          mkdir -p donnees
-          docker run -d --name api -p 8000:8000 -v "$PWD/donnees:/app/donnees" veille-jo:${{ github.sha }}
+          docker run -d --name api -p 8000:8000 veille-jo:${{ github.sha }}
           for i in $(seq 1 20); do curl -fs http://localhost:8000/sante && exit 0; sleep 3; done
           docker logs api; exit 1
 
