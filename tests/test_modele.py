@@ -46,3 +46,15 @@ def test_rapidite():
     t0 = time.perf_counter()
     modele.predire_theme(["Décret portant organisation du Ministère de la Santé"] * 200, ["Article 1er : hôpitaux"] * 200)
     assert (time.perf_counter() - t0) / 200 < 0.05      # moins de 50 ms par texte sur CPU
+
+
+def test_modele_leger_identique(ech, tmp_path):
+    """La version allégée (numpy seul, utilisée en ligne) donne les mêmes probabilités que scikit-learn."""
+    import numpy as np
+    from veille_jo.modele_leger import ModeleLeger, exporter
+    m, _ = modele.charger()
+    exporter(m, tmp_path / "leger.npz")
+    leger = ModeleLeger(tmp_path / "leger.npz")
+    X = [preparer(t, x) for t, x in zip(ech.titre, ech.contenu_texte)] + ["", "Éducation nationale"]
+    assert list(leger.classes_) == list(m.classes_)
+    assert np.abs(leger.predict_proba(X) - m.predict_proba(X)).max() < 1e-6

@@ -13,6 +13,8 @@ from veille_jo import config
 
 BD_LEGERE = Path(config.CHEMIN_BD).with_name("veille_jo_space.db")
 DEPOT = os.getenv("HF_DATASET", "Abdourazak56/veille-jo-donnees")
+ANNEE_MIN = 1977          # indépendance : début des textes de la République
+LONGUEUR_MAX = 5000       # caractères de texte gardés par document
 
 
 def preparer_base():
@@ -22,7 +24,11 @@ def preparer_base():
     src.backup(dst)
     src.close()
     dst.execute("DROP TABLE IF EXISTS textes_propres")
-    dst.execute("UPDATE textes SET contenu_html = NULL")
+    # En ligne, la base est gardée en mémoire (offre gratuite à 512 Mo) : on ne garde que la République
+    # (depuis 1977, ce qu'affiche le site par défaut) et le début du texte (le lien officiel donne le texte complet).
+    dst.execute(f"DELETE FROM predictions WHERE annee < {ANNEE_MIN}")
+    dst.execute("DELETE FROM textes WHERE id NOT IN (SELECT texte_id FROM predictions)")
+    dst.execute(f"UPDATE textes SET contenu_html = NULL, contenu_texte = substr(contenu_texte, 1, {LONGUEUR_MAX})")
     dst.execute("DELETE FROM abonnes")             # aucune donnée personnelle dans la base publique
     dst.execute("DELETE FROM retours")
     dst.commit()

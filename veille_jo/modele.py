@@ -1,5 +1,6 @@
 """Chargement du modèle de thème et prédiction (avec seuil de confiance)."""
 import json
+import os
 from functools import lru_cache
 
 import joblib
@@ -15,6 +16,10 @@ def charger(version=None):
     version = version or config.VERSION_MODELE
     chemin = config.DOSSIER_MODELES / f"{version}.joblib"
     fiche = json.loads((config.DOSSIER_MODELES / f"{version}.json").read_text(encoding="utf-8"))
+    leger = config.DOSSIER_MODELES / f"{version}_leger.npz"
+    if os.getenv("VEILLE_JO_MODELE_LEGER") == "1" and leger.exists():
+        from .modele_leger import ModeleLeger          # version en ligne : numpy seul (voir modele_leger.py)
+        return ModeleLeger(leger), fiche
     return joblib.load(chemin), fiche
 
 

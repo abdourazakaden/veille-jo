@@ -6,8 +6,8 @@
 # Construire depuis la racine du projet : docker build -f en_ligne/Dockerfile .
 FROM python:3.11-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Africa/Djibouti \
-    VEILLE_JO_COLLECTE_INTEGREE=1 \
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Africa/Djibouti MALLOC_ARENA_MAX=2 \
+    VEILLE_JO_COLLECTE_INTEGREE=1 VEILLE_JO_MODELE_LEGER=1 \
     VEILLE_JO_LIEN_API=/api/docs \
     VEILLE_JO_URL_BD=https://huggingface.co/datasets/Abdourazak56/veille-jo-donnees/resolve/main/veille_jo.db
 
@@ -25,6 +25,8 @@ COPY bot/ bot/
 COPY scripts/ scripts/
 COPY modeles/ modeles/
 COPY en_ligne/nginx.conf en_ligne/demarrer.sh ./
+# Version allégée du modèle (numpy seul) : scikit-learn n'est pas chargé en mémoire au démarrage
+RUN python -m scripts.exporter_modele_leger
 
 RUN sed -i 's/\r$//' demarrer.sh && chmod +x demarrer.sh \
     && useradd -m -u 1000 user && mkdir -p donnees && chown -R user /app

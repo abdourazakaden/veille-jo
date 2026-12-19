@@ -6,3 +6,4 @@ donnees/*.csv
 .ipynb_checkpoints/
 construction_space/
 .pytest_cache/
+modeles/*_leger.npz
