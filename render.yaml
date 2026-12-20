@@ -15,3 +15,5 @@ services:
         sync: false
       - key: TELEGRAM_TOKEN            # jeton du bot donné par @BotFather (facultatif)
         sync: false
+      - key: TELEGRAM_CANAL            # chaîne publique des alertes, ex. @veille_jo_dj (bot administrateur)
+        sync: false

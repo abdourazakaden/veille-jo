@@ -51,6 +51,9 @@ page = st.sidebar.radio("Navigation", ["Fil d'actualité", "Tester le modèle", 
 st.sidebar.divider()
 st.sidebar.caption("⚠️ Service non officiel. Les thèmes et résumés sont automatiques : "
                    "seul le texte du Journal officiel fait foi.")
+_canal = os.getenv("TELEGRAM_CANAL", "").strip().lstrip("@")
+if _canal and not _canal.startswith("-"):
+    st.sidebar.markdown(f"📢 [Alertes sur Telegram : @{_canal}](https://t.me/{_canal})")
 if os.getenv("VEILLE_JO_LIEN_API"):
     st.sidebar.markdown(f"🔌 [API publique et documentation]({os.getenv('VEILLE_JO_LIEN_API')})")
 

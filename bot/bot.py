@@ -2,6 +2,7 @@
 
 Commandes : /start  /themes  /abonnements  /derniers  /chercher <mots>  /aide
 Lancer : python -m bot.bot   (variable d'environnement TELEGRAM_TOKEN obligatoire)
+Les alertes de tous les thèmes sont aussi publiées dans la chaîne TELEGRAM_CANAL (veille_jo/alertes.py).
 """
 import html
 import logging
@@ -18,8 +19,12 @@ from veille_jo.traitement import THEMES
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
+CHAINE = (f"📢 <b>Chaîne {config.TELEGRAM_CANAL}</b> : chaque nouveau texte y est publié, avec un mot-clé par thème "
+          "(#Finances, #Santé…) pour filtrer. Rejoignez-la : elle garde tous les textes, même quand notre "
+          "serveur redémarre (ce qui peut effacer les abonnements ci-dessous).\n\n"
+          if config.TELEGRAM_CANAL.startswith("@") else "")
 AIDE = ("<b>Veille JO</b> vous prévient quand un nouveau texte du Journal officiel de Djibouti concerne "
-        "un thème qui vous intéresse.\n\n"
+        "un thème qui vous intéresse.\n\n" + CHAINE +
         "/themes – choisir vos thèmes\n/abonnements – voir vos thèmes\n"
         "/derniers – les 5 derniers textes de vos thèmes\n/chercher mots – chercher dans les titres\n"
         "/aide – cette aide\n\n<i>Service non officiel : seul le texte du Journal officiel fait foi.</i>")

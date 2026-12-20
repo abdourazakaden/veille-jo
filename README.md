@@ -2,7 +2,7 @@
 
 Projet du cours « Déploiement des modèles IA » (M. Mephu) — Mahamoud Isman Robleh et Abdourazak Aden Abdillahi, M2 IA sectorielle, Université de Djibouti.
 
-Chaque matin, le système récupère les nouveaux textes publiés sur journalofficiel.dj, détermine leur type (loi, décret, arrêté…) et leur thème (13 thèmes), en fait un court résumé et prévient les abonnés par Telegram.
+Chaque matin, le système récupère les nouveaux textes publiés sur journalofficiel.dj, détermine leur type (loi, décret, arrêté…) et leur thème (13 thèmes), en fait un court résumé et le publie dans une chaîne Telegram publique (et chez les abonnés du bot).
 
 > Service non officiel : seul le texte publié au Journal officiel fait foi.
 
@@ -15,7 +15,7 @@ journalofficiel.dj (API WordPress)
   SQLite donnees/veille_jo.db ──► modèle TF-IDF + SVM calibré (version active : modeles/PRODUCTION)
         │
         ├── API FastAPI (port 8000) ──► interface Streamlit (port 8501)
-        │        │                 └──► bot Telegram (abonnements par thème, alertes)
+        │        │                 └──► bot Telegram + chaîne publique (alertes, mots-clés par thème)
         │        └── /metrics ──► Prometheus (9090) ──► Grafana (3000)
         └── retours des utilisateurs (« thème incorrect ? ») → réentraînement
 ```
@@ -57,7 +57,8 @@ git push sur main ──► GitHub Actions : tests ─► image Docker ─► te
                                └─ /api/  → API FastAPI (docs, /predire, /metrics) + collecte intégrée
                         au démarrage : télécharge la base depuis Hugging Face (dépôt de données)
 
-Chaque jour à 7 h (Djibouti) : GitHub Actions (collecte.yml) réveille le service et appelle /api/collecter
+Chaque jour à 7 h (Djibouti) : GitHub Actions (collecte.yml) réveille le service et appelle
+/api/collecter?alertes_depuis=<date de sa dernière collecte réussie> → alertes dans la chaîne Telegram
 ```
 
 Mise en place (une seule fois) :
@@ -65,13 +66,14 @@ Mise en place (une seule fois) :
 1. Base : `python -m scripts.publier_hf` publie la base allégée (154 Mo, sans HTML ni données personnelles)
    sur https://huggingface.co/datasets/Abdourazak56/veille-jo-donnees.
 2. Render : se connecter avec GitHub → **New → Blueprint** → choisir ce dépôt (Render lit `render.yaml`),
-   puis donner une valeur à `VEILLE_JO_TOKEN_ADMIN` (et `TELEGRAM_TOKEN` pour le bot).
+   puis donner une valeur à `VEILLE_JO_TOKEN_ADMIN` (et `TELEGRAM_TOKEN`, `TELEGRAM_CANAL` pour le bot et la chaîne).
 3. GitHub → Settings → Secrets and variables → Actions : secret `VEILLE_JO_TOKEN_ADMIN` (même valeur),
    variable `URL_VEILLE_JO` (adresse donnée par Render, ex. https://veille-jo.onrender.com).
 
 Limites de l'offre gratuite : 512 Mo de mémoire (le conteneur en utilise environ 270), le service s'endort après
 15 min sans visite (30 à 60 s pour se réveiller), et le disque est effacé à chaque redémarrage : la base est
-retéléchargée puis complétée par la collecte, mais les signalements des utilisateurs sont perdus.
+retéléchargée puis complétée par la collecte, mais les signalements des utilisateurs et les abonnements personnels
+du bot sont perdus. C'est pourquoi les alertes passent par une chaîne Telegram (voir plus bas).
 Prometheus et Grafana tournent avec Docker Compose ; en ligne, les métriques restent lisibles sur `/api/metrics`.
 
 ## Lancer sans Docker
@@ -85,13 +87,37 @@ python -m scripts.collecteur                   # collecte quotidienne
 python -m bot.bot                              # bot Telegram
 ```
 
-## Bot Telegram
+## Bot et chaîne Telegram
 
 1. Sur Telegram, écrire à **@BotFather**, commande `/newbot`, choisir un nom.
 2. Copier le jeton reçu dans `.env` : `TELEGRAM_TOKEN=...` (ce fichier n'est jamais envoyé sur GitHub).
-3. `docker compose up -d bot`.
+3. Créer une **chaîne publique** (ex. `@veille_jo_dj`), y ajouter le bot comme **administrateur**,
+   et indiquer son nom : `TELEGRAM_CANAL=@veille_jo_dj` (dans `.env`, ou dans *Environment* sur Render).
+4. `docker compose up -d bot`.
 
-Commandes : `/start`, `/themes` (s'abonner), `/abonnements`, `/derniers`, `/chercher <mots>`, `/aide`.
+Commandes du bot : `/start`, `/themes` (s'abonner), `/abonnements`, `/derniers`, `/chercher <mots>`, `/aide`.
+
+**Alertes.** Chaque nouveau texte réglementaire est publié dans la chaîne, avec un mot-clé par thème et par type
+(`#Finances #Décret`) : dans la chaîne, toucher un mot-clé affiche tous les textes de ce thème. Les abonnés du bot
+reçoivent aussi les textes de leurs thèmes. Règles :
+
+- les textes nominatifs (nominations, congés…) ne sont jamais annoncés ;
+- au plus 15 messages par collecte (`VEILLE_JO_MAX_ALERTES`), puis un seul message renvoie vers le site,
+  pour ne pas inonder la chaîne si le site du JO met en ligne des centaines de textes d'un coup (environ 1 000 début novembre 2026) ;
+- en ligne, chaque texte est annoncé **une seule fois** : le service retélécharge sa base à chaque réveil, donc ce
+  n'est pas lui qui se souvient de ce qui a été annoncé, mais GitHub. Chaque matin, `collecte.yml` envoie la date de
+  sa dernière collecte réussie, et le service n'annonce que les textes mis en ligne depuis. Une collecte manquée
+  est rattrapée le lendemain. La collecte de rattrapage du réveil, elle, n'envoie pas d'alertes.
+
+C'est Telegram qui garde la liste des membres de la chaîne : elle ne perd rien quand le service gratuit redémarre,
+et nous ne stockons aucun identifiant Telegram pour elle.
+
+**Tester l'envoi de bout en bout**, sans attendre une nouvelle publication du JO : republier l'alerte d'un texte
+déjà collecté (réservé à l'administrateur) :
+
+```bash
+curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/api/alertes/rejouer/272134
+```
 
 ## Tests et intégration continue
 
@@ -100,7 +126,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-28 tests : règles de traitement, routes de l'API, non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
+39 tests : règles de traitement, routes de l'API, alertes Telegram (sans rien envoyer), non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
 
 ## Boucle de réentraînement
 

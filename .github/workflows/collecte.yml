@@ -1,12 +1,17 @@
 # Collecte quotidienne de la version en ligne.
 # Le service gratuit de Render s'endort après 15 min sans visite : chaque matin à 7 h (heure de Djibouti),
 # GitHub le réveille et lui demande de collecter les nouveaux textes, de les classer et d'envoyer les alertes.
+# Les alertes portent sur les textes mis en ligne depuis la dernière collecte réussie : comme le service retélécharge
+# sa base à chaque réveil, c'est GitHub qui garde la mémoire de ce qui a déjà été annoncé.
 name: Collecte quotidienne
 
 on:
   schedule:
     - cron: "0 4 * * *"          # 4 h UTC = 7 h à Djibouti
   workflow_dispatch:             # bouton « Run workflow » pour lancer une collecte à la main
+
+permissions:
+  actions: read                  # lire la date de la dernière collecte réussie
 
 jobs:
   collecter:
@@ -16,7 +21,13 @@ jobs:
         run: |
           for i in $(seq 1 20); do curl -fs "${{ vars.URL_VEILLE_JO }}/api/sante" && exit 0; sleep 15; done
           exit 1
-      - name: Lancer la collecte
+      - name: Lancer la collecte et publier les alertes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          DEPUIS=$(gh run list --repo "${{ github.repository }}" --workflow collecte.yml --status success \
+                   --limit 1 --json createdAt --jq '.[0].createdAt // empty')
+          [ -n "$DEPUIS" ] || DEPUIS=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "Alertes pour les textes mis en ligne depuis $DEPUIS (UTC)"
           curl -fsS -X POST -H "X-Token: ${{ secrets.VEILLE_JO_TOKEN_ADMIN }}" \
-               --max-time 900 "${{ vars.URL_VEILLE_JO }}/api/collecter"
+               --max-time 900 "${{ vars.URL_VEILLE_JO }}/api/collecter?alertes_depuis=$DEPUIS"

@@ -25,4 +25,12 @@ HEURE_COLLECTE = int(os.getenv("VEILLE_JO_HEURE_COLLECTE", "7"))  # collecte quo
 
 # Services
 URL_API_INTERNE = os.getenv("VEILLE_JO_URL_API_INTERNE", "http://localhost:8000")
+URL_SITE = os.getenv("VEILLE_JO_URL_SITE", "https://veille-jo.onrender.com")
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
+
+# Chaîne Telegram publique où le bot publie chaque nouveau texte (ex. @veille_jo_dj ; le bot en est administrateur).
+# C'est Telegram qui garde la liste des abonnés : rien n'est perdu quand le service gratuit redémarre.
+TELEGRAM_CANAL = os.getenv("TELEGRAM_CANAL", "").strip()
+if TELEGRAM_CANAL and not TELEGRAM_CANAL.startswith(("@", "-")):
+    TELEGRAM_CANAL = "@" + TELEGRAM_CANAL
+MAX_ALERTES = int(os.getenv("VEILLE_JO_MAX_ALERTES", "15"))   # au-delà, un seul message renvoie vers le site

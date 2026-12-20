@@ -15,7 +15,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
-from veille_jo import alertes, bd, metriques as m, modele, pipeline
+from veille_jo import alertes, bd, config, metriques as m, modele, pipeline
 from veille_jo.traitement import INCERTAIN, THEMES, extraire_infos, predire_type, resumer
 
 
@@ -23,15 +23,16 @@ from veille_jo.traitement import INCERTAIN, THEMES, extraire_infos, predire_type
 @asynccontextmanager
 async def demarrage(app):
     """En ligne (512 Mo de mémoire), la collecte tourne dans le processus de l'API pour ne charger
-    le modèle qu'une fois. Avec Docker Compose, elle reste un service séparé (collecteur)."""
+    le modèle qu'une fois. Avec Docker Compose, elle reste un service séparé (collecteur).
+    En ligne, la base est retéléchargée à chaque réveil : cette collecte de rattrapage n'envoie pas d'alertes,
+    sinon les textes déjà annoncés la veille repartiraient. Les alertes partent de /collecter (appel de GitHub)."""
     planif = None
     if os.getenv("VEILLE_JO_COLLECTE_INTEGREE") == "1":
         from apscheduler.schedulers.background import BackgroundScheduler
         from scripts.collecteur import tache
-        from veille_jo import config
-        threading.Thread(target=tache, daemon=True).start()          # rattrapage au démarrage
+        threading.Thread(target=tache, kwargs={"avec_alertes": False}, daemon=True).start()   # rattrapage au réveil
         planif = BackgroundScheduler(timezone="Africa/Djibouti")
-        planif.add_job(tache, "cron", hour=config.HEURE_COLLECTE, minute=0)
+        planif.add_job(tache, "cron", hour=config.HEURE_COLLECTE, minute=0, kwargs={"avec_alertes": False})
         planif.start()
     yield
     if planif:
@@ -44,6 +45,11 @@ app = FastAPI(title="Veille JO", version="1.0", lifespan=demarrage,
 TOKEN_ADMIN = os.getenv("VEILLE_JO_TOKEN_ADMIN", "changer-moi")
 CHAMPS_LISTE = """t.id, p.annee, p.type_texte, p.theme, p.confiance, p.resume_titre, p.resume, p.numero,
                   p.date_signature, t.date_pub, t.lien, p.nominatif"""
+
+
+def verifier_jeton(x_token):
+    if x_token != TOKEN_ADMIN:
+        raise HTTPException(403, "Jeton invalide")
 
 
 # ------------------------------------------------------------------ métriques de chaque requête
@@ -177,8 +183,7 @@ def retour(r: Retour):
 @app.get("/retours", tags=["Boucle de retour"])
 def lister_retours(x_token: str = Header(...)):
     """Exporte les corrections des utilisateurs pour le réentraînement (réservé à l'administrateur)."""
-    if x_token != TOKEN_ADMIN:
-        raise HTTPException(403, "Jeton invalide")
+    verifier_jeton(x_token)
     with bd.ouvrir() as c:
         return [dict(l) for l in c.execute(
             "SELECT texte_id, theme_predit, theme_propose, cree_le FROM retours ORDER BY id")]
@@ -199,11 +204,35 @@ def stats():
 
 
 @app.post("/collecter", tags=["Service"])
-def collecter(x_token: str = Header(...)):
-    """Lance une collecte immédiate (réservé à l'administrateur, en-tête X-Token)."""
-    if x_token != TOKEN_ADMIN:
-        raise HTTPException(403, "Jeton invalide")
+def collecter(x_token: str = Header(...),
+              alertes_depuis: Optional[datetime] = Query(
+                  None, description="annoncer les textes mis en ligne depuis cette date (ISO 8601, ex. "
+                                    "2026-12-20T04:00:00Z) ; par défaut, ceux trouvés par cette collecte")):
+    """Lance une collecte immédiate puis publie les alertes (réservé à l'administrateur, en-tête X-Token).
+    Chaque matin, GitHub donne la date de sa dernière collecte réussie : chaque texte est annoncé une seule fois,
+    même si la base du service a été retéléchargée entre-temps."""
+    verifier_jeton(x_token)
     with bd.ouvrir() as c:
         ids, statut = pipeline.cycle_quotidien(c)
-        alertes.envoyer_alertes(c, ids)
-    return {"statut": statut, "nouveaux": ids}
+        a_annoncer = ids if alertes_depuis is None else alertes.publies_depuis(c, alertes_depuis)
+        envoyes = alertes.envoyer_alertes(c, a_annoncer)
+    return {"statut": statut, "nouveaux": ids, "messages_envoyes": envoyes}
+
+
+@app.post("/alertes/rejouer/{texte_id}", tags=["Service"])
+def rejouer_alerte(texte_id: int, x_token: str = Header(...)):
+    """Republie dans la chaîne Telegram l'alerte d'un texte déjà collecté : vérifie toute la chaîne d'envoi
+    sans attendre une nouvelle publication du JO (réservé à l'administrateur, en-tête X-Token)."""
+    verifier_jeton(x_token)
+    if not (config.TELEGRAM_TOKEN and config.TELEGRAM_CANAL):
+        raise HTTPException(503, "Chaîne Telegram non configurée (variables TELEGRAM_TOKEN et TELEGRAM_CANAL)")
+    with bd.ouvrir() as c:
+        t = c.execute(f"{alertes.REQUETE} WHERE t.id = ?", (texte_id,)).fetchone()
+    if t is None:
+        raise HTTPException(404, "Texte introuvable")
+    if t["nominatif"]:
+        raise HTTPException(422, "Texte nominatif (nomination, congé…) : aucune alerte n'est publiée pour ces textes")
+    ok, raison = alertes.publier(config.TELEGRAM_CANAL, alertes.message_canal(t))
+    if not ok:
+        raise HTTPException(502, f"Telegram a refusé le message : {raison}")
+    return {"statut": "publiée", "canal": config.TELEGRAM_CANAL, "texte_id": texte_id}

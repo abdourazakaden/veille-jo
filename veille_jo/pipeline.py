@@ -1,6 +1,7 @@
 """Chaîne de traitement : textes bruts -> prédictions enregistrées."""
 import json
 import logging
+import threading
 from datetime import datetime
 
 from . import config, modele
@@ -8,6 +9,9 @@ from .collecte import collecter_nouveaux
 from .traitement import corriger_annee, est_nominatif, extraire_infos, predire_type, resumer
 
 log = logging.getLogger("veille_jo.pipeline")
+# Une seule collecte à la fois : en ligne, le rattrapage du réveil et l'appel de GitHub arrivent ensemble,
+# et les alertes ne doivent partir qu'une fois tous les textes classés.
+_UNE_COLLECTE_A_LA_FOIS = threading.Lock()
 
 
 def traiter(con, ids=None, taille_lot=2000, seulement_manquants=True):
@@ -52,6 +56,11 @@ def traiter(con, ids=None, taille_lot=2000, seulement_manquants=True):
 
 def cycle_quotidien(con):
     """Collecte les nouveaux textes, les traite, et journalise le résultat. Renvoie les identifiants nouveaux."""
+    with _UNE_COLLECTE_A_LA_FOIS:
+        return _cycle(con)
+
+
+def _cycle(con):
     debut = datetime.now().isoformat(timespec="seconds")
     try:
         ids = collecter_nouveaux(con)

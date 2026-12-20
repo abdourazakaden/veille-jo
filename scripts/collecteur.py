@@ -14,11 +14,14 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("veille_jo.collecteur")
 
 
-def tache():
+def tache(avec_alertes=True):
+    """Collecte, classe, puis annonce les nouveaux textes. avec_alertes=False pour la version en ligne, dont la base
+    est retéléchargée à chaque réveil (les alertes y partent de /api/collecter, appelé chaque matin par GitHub)."""
     with bd.ouvrir() as con:
         ids, statut = pipeline.cycle_quotidien(con)
         log.info("collecte %s : %s nouveau(x) texte(s)", statut, len(ids))
-        alertes.envoyer_alertes(con, ids)
+        if avec_alertes:
+            alertes.envoyer_alertes(con, ids)
 
 
 if __name__ == "__main__":

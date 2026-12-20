@@ -79,6 +79,45 @@ def test_collecte_protegee(client):
     assert client.post("/collecter", headers={"X-Token": "mauvais"}).status_code == 403
 
 
+@pytest.fixture()
+def chaine(monkeypatch):
+    """Chaîne Telegram configurée ; l'envoi est remplacé par un enregistreur (rien ne part sur Telegram)."""
+    from veille_jo import alertes
+    monkeypatch.setattr(config, "TELEGRAM_TOKEN", "jeton-de-test")
+    monkeypatch.setattr(config, "TELEGRAM_CANAL", "@chaine_test")
+    monkeypatch.setattr(alertes, "PAUSE_CANAL", 0)
+    envois = []
+    monkeypatch.setattr(alertes, "publier", lambda chat_id, message: envois.append((chat_id, message)) or (True, ""))
+    return envois
+
+
+def test_collecte_annonce_les_textes_mis_en_ligne_depuis_la_date_donnee(client, chaine, monkeypatch):
+    from api.main import TOKEN_ADMIN
+    monkeypatch.setattr(pipeline, "cycle_quotidien", lambda con: ([], "ok"))   # pas d'appel au vrai site
+    r = client.post("/collecter", headers={"X-Token": TOKEN_ADMIN},
+                    params={"alertes_depuis": "2026-12-15T00:00:00Z"}).json()
+    # textes 1 (16 déc.) et 2 (15 déc., nominatif : non annoncé) dans la fenêtre ; texte 3 (14 déc.) avant
+    assert r["messages_envoyes"] == 1 and len(chaine) == 1
+    assert chaine[0][0] == "@chaine_test" and "https://www.journalofficiel.dj/t1" in chaine[0][1]
+
+
+def test_rejouer_une_alerte(client, chaine):
+    from api.main import TOKEN_ADMIN
+    entete = {"X-Token": TOKEN_ADMIN}
+    assert client.post("/alertes/rejouer/1", headers={"X-Token": "mauvais"}).status_code == 403
+    r = client.post("/alertes/rejouer/1", headers=entete)
+    assert r.status_code == 200 and r.json()["canal"] == "@chaine_test"
+    assert "#Santé" in chaine[0][1] and "https://www.journalofficiel.dj/t1" in chaine[0][1]
+    assert client.post("/alertes/rejouer/2", headers=entete).status_code == 422     # nominatif
+    assert client.post("/alertes/rejouer/999", headers=entete).status_code == 404
+
+
+def test_rejouer_sans_chaine_configuree(client, monkeypatch):
+    from api.main import TOKEN_ADMIN
+    monkeypatch.setattr(config, "TELEGRAM_CANAL", "")
+    assert client.post("/alertes/rejouer/1", headers={"X-Token": TOKEN_ADMIN}).status_code == 503
+
+
 def test_metriques_prometheus(client):
     client.get("/sante")
     texte = client.get("/metrics").text
