@@ -123,3 +123,23 @@ def test_metriques_prometheus(client):
     texte = client.get("/metrics").text
     assert "veille_jo_textes 3.0" in texte
     assert "veille_jo_requetes_total" in texte
+
+
+def test_essai_de_bout_en_bout(client, chaine, monkeypatch):
+    """Le service oublie le texte 1 ; la « collecte » (ici simulée, sans appeler le vrai site) le retrouve,
+    il est reclassé, résumé, puis annoncé dans la chaîne."""
+    from api.main import TOKEN_ADMIN
+
+    def collecte_simulee(con):
+        con.execute("""INSERT INTO textes (id, date_pub, lien, titre, contenu_texte, nature_ids, institution_ids)
+                       VALUES (?,?,?,?,?,'[]','[]')""", TEXTES[0])
+        return [1]
+    monkeypatch.setattr(pipeline, "collecter_nouveaux", collecte_simulee)
+    entete = {"X-Token": TOKEN_ADMIN}
+    assert client.post("/alertes/test-complet", headers={"X-Token": "mauvais"}).status_code == 403
+    assert client.post("/alertes/test-complet", headers=entete, params={"texte_id": 999}).status_code == 422
+    r = client.post("/alertes/test-complet", headers=entete).json()        # par défaut : le plus récent non nominatif
+    assert r["texte_id"] == 1 and r["1_collecte"] == {"statut": "ok", "textes_collectes": [1]}
+    assert r["2_classement"]["type"] == "Décret" and r["3_resume"].startswith("Le présent décret organise")
+    assert r["4_alerte"]["messages_envoyes"] == 1
+    assert len(chaine) == 1 and "https://www.journalofficiel.dj/t1" in chaine[0][1]

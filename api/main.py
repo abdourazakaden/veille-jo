@@ -236,3 +236,39 @@ def rejouer_alerte(texte_id: int, x_token: str = Header(...)):
     if not ok:
         raise HTTPException(502, f"Telegram a refusé le message : {raison}")
     return {"statut": "publiée", "canal": config.TELEGRAM_CANAL, "texte_id": texte_id}
+
+
+@app.post("/alertes/test-complet", tags=["Service"])
+def test_complet(x_token: str = Header(...),
+                 texte_id: Optional[int] = Query(None, description="un des 100 textes les plus récents ; "
+                                                                   "par défaut, le plus récent non nominatif")):
+    """Test de bout en bout, sans attendre une publication du Journal officiel (réservé à l'administrateur).
+    Le service oublie un texte récent, puis lance la vraie chaîne : collecte sur journalofficiel.dj → classement
+    → résumé → alerte dans la chaîne Telegram. Si la collecte échoue, le texte revient au prochain redémarrage."""
+    verifier_jeton(x_token)
+    with bd.ouvrir() as c:
+        recents = [r[0] for r in c.execute("SELECT id FROM textes ORDER BY date_pub DESC, id DESC LIMIT 100")]
+        if texte_id is None:
+            r = c.execute("""SELECT t.id FROM textes t JOIN predictions p ON p.texte_id = t.id WHERE p.nominatif = 0
+                             ORDER BY t.date_pub DESC, t.id DESC LIMIT 1""").fetchone()
+            texte_id = r[0] if r else None
+        if texte_id not in recents:
+            raise HTTPException(422, "Choisissez un des 100 textes les plus récents : au-delà, la collecte s'arrête "
+                                     "avant de l'atteindre (elle s'arrête dès qu'elle retrouve des textes connus)")
+        c.execute("DELETE FROM predictions WHERE texte_id = ?", (texte_id,))
+        c.execute("DELETE FROM textes WHERE id = ?", (texte_id,))
+        c.commit()
+        ids, statut = pipeline.cycle_quotidien(c)                    # 1. collecte, 2. classement et résumé
+        if texte_id not in ids:
+            raise HTTPException(502, f"La collecte n'a pas retrouvé le texte {texte_id} (statut : {statut})")
+        envoyes = alertes.envoyer_alertes(c, ids)                    # 3. alerte
+        p = c.execute("""SELECT t.titre, t.lien, p.type_texte, p.theme, p.confiance, p.resume, p.nominatif,
+                                p.version_modele FROM textes t JOIN predictions p ON p.texte_id = t.id
+                         WHERE t.id = ?""", (texte_id,)).fetchone()
+    return {"texte_id": texte_id, "titre": p["titre"], "lien_officiel": p["lien"],
+            "1_collecte": {"statut": statut, "textes_collectes": ids},
+            "2_classement": {"type": p["type_texte"], "theme": p["theme"], "confiance": round(p["confiance"], 3),
+                             "modele": p["version_modele"]},
+            "3_resume": p["resume"],
+            "4_alerte": {"canal": config.TELEGRAM_CANAL or None, "messages_envoyes": envoyes,
+                         "remarque": "texte nominatif : jamais annoncé" if p["nominatif"] else None}}

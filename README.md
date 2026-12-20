@@ -112,10 +112,13 @@ reçoivent aussi les textes de leurs thèmes. Règles :
 C'est Telegram qui garde la liste des membres de la chaîne : elle ne perd rien quand le service gratuit redémarre,
 et nous ne stockons aucun identifiant Telegram pour elle.
 
-**Tester l'envoi de bout en bout**, sans attendre une nouvelle publication du JO : republier l'alerte d'un texte
-déjà collecté (réservé à l'administrateur) :
+**Tester sans attendre une nouvelle publication du JO** (réservé à l'administrateur, aussi depuis `/api/docs`) :
 
 ```bash
+# Toute la chaîne : le service oublie un texte récent, le recollecte sur journalofficiel.dj, le classe,
+# le résume et l'annonce dans la chaîne (par défaut le texte le plus récent, sinon ?texte_id=...)
+curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/api/alertes/test-complet
+# Seulement l'envoi : republier l'alerte d'un texte déjà collecté
 curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/api/alertes/rejouer/272134
 ```
 
@@ -126,7 +129,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-39 tests : règles de traitement, routes de l'API, alertes Telegram (sans rien envoyer), non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
+40 tests : règles de traitement, routes de l'API, alertes Telegram (sans rien envoyer), non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
 
 ## Boucle de réentraînement
 
