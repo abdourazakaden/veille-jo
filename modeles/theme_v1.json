@@ -69,5 +69,7 @@
       "Prédiction (ms/texte)": 0.328,
       "Taille (Mo)": 21.2
     }
-  ]
+  ],
+  "preparation": 1,
+  "f1_macro_echantillon_ci": 0.7903
 }

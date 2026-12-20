@@ -1,0 +1,35 @@
+{
+  "version": "theme_v2",
+  "cree_le": "2026-12-20T19:42:46",
+  "algorithme": "TF-IDF + SVM calibré",
+  "themes": [
+    "Affaires étrangères",
+    "Commerce, industrie et investissement",
+    "Communication, culture, jeunesse et sports",
+    "Finances, budget et économie",
+    "Fonction publique et administration",
+    "Habitat, urbanisme et logement",
+    "Intérieur, défense et sécurité",
+    "Justice et affaires religieuses",
+    "Port, transports et infrastructures",
+    "Santé et affaires sociales",
+    "Travail, emploi et protection sociale",
+    "Éducation et enseignement supérieur",
+    "Énergie, eau, agriculture et environnement"
+  ],
+  "seuil_confiance": 0.35,
+  "donnees": {
+    "entrainement": 9823,
+    "test": 2456,
+    "graine": 42,
+    "nouvelles_etiquettes": 0
+  },
+  "metriques_test": {
+    "accuracy": 0.8913,
+    "f1_macro": 0.8382
+  },
+  "confiance_moyenne_test": 0.8232,
+  "preparation": 2,
+  "f1_macro_echantillon_ci": 0.7827,
+  "parent": "theme_v1"
+}

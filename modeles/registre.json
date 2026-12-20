@@ -1,0 +1,28 @@
+[
+  {
+    "version": "theme_v2",
+    "parent": "theme_v1",
+    "date": "2026-12-20T19:42:46",
+    "nouvelles_etiquettes": 0,
+    "sources": {},
+    "preparation": {
+      "parent": 1,
+      "candidat": 2
+    },
+    "metriques_test": {
+      "parent": {
+        "accuracy": 0.8921,
+        "f1_macro": 0.8398,
+        "confiance_moyenne": 0.8233,
+        "part_incertains": 0.0147
+      },
+      "candidat": {
+        "accuracy": 0.8913,
+        "f1_macro": 0.8382,
+        "confiance_moyenne": 0.8232,
+        "part_incertains": 0.0138
+      }
+    },
+    "decision": "promue"
+  }
+]

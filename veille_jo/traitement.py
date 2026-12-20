@@ -69,11 +69,32 @@ def est_nominatif(titre):
     return bool(re.search(NOMINATIF, sans_accents(titre)))
 
 
+# --------------------------------------------------------------- numéro d'un texte
+# « n° 2026-240/PR/MI », « N°2025/071 », « nº 12 », « no 45 » : « n » en début de mot, suivi de « ° » / « º »,
+# ou de « o » SEULEMENT si un chiffre vient ensuite. Sans ces deux conditions, l'ancienne règle n[°ºo]
+# trouvait aussi le « no » au milieu des mots : écoNOmie, NOmination, reNOuvellement, NOvembre…
+# Entre « n° » et le numéro, on accepte aussi les guillemets et caractères invisibles laissés par la saisie
+# (« n° ‘70-824/SG/FP », « n° \ufeff3-15-1900 »).
+_PARASITES = "\\s\ufeff\u200b‘’'\"«"
+_PREFIXE = rf"n(?:[°º]|o\.?(?=\s*\d))[{_PARASITES}]*(?:n[°º][{_PARASITES}]*)?"   # « n° «n°598 » : doublé
+NUMERO = rf"\b{_PREFIXE}[\w\-./]+"
+
+
 # --------------------------------------------------------------- entrée du modèle de thème (notebook 03)
-def preparer(titre, texte, n=3000):
-    """Titre + début du texte, SANS le numéro du texte (son sigle donnerait le ministère)."""
+PREPARATION = 2   # version de la préparation, enregistrée dans la fiche de chaque modèle
+
+
+def preparer(titre, texte, n=3000, version=PREPARATION):
+    """Titre + début du texte, SANS le numéro du texte (son sigle donnerait le ministère).
+
+    version 1 : règle de theme_v1, gardée telle quelle pour pouvoir revenir à ce modèle (elle coupait des mots).
+    version 2 : règle corrigée (NUMERO), utilisée à partir de theme_v2.
+    """
     t = f"{titre} {texte[:n] if isinstance(texte, str) else ''}"
-    t = re.sub(r"n[°ºo]\s*[\w\-./]+", " ", t)
+    if version == 1:
+        t = re.sub(r"n[°ºo]\s*[\w\-./]+", " ", t)
+    else:
+        t = re.sub(NUMERO, " ", t, flags=re.I)
     t = re.sub(r"/[A-Z]{1,12}(?:/[A-Z0-9]{1,12})*", " ", t)
     return re.sub(r"\s+", " ", t)
 
@@ -84,14 +105,20 @@ _ARTICLE_1 = re.compile(
     flags=re.I | re.S)
 
 
+# Textes modificatifs : « … modifié comme suit : AU LIEU DE : <ancienne version> LIRE : <nouvelle version> ».
+# On retire l'ancienne version : le résumé montre ce qui change, et l'article cité (« Article 3 : … ») ne coupe
+# plus l'article 1er trop tôt.
+_ANCIEN_NOUVEAU = re.compile(r"\s*au lieu de\s*:.{0,1500}?\blire\s*:\s*", flags=re.I | re.S)
+
+
 def nettoyer_titre(titre):
     t = re.sub(r"\s+", " ", titre or "").strip()
-    t = re.sub(r"^(\w+(?: de promulgation)?)\s+n[°ºo]\s*[\w\-./]+\s*", r"\1 ", t, flags=re.I)
+    t = re.sub(r"^(\w+(?: de promulgation)?)\s+" + NUMERO + r"\s*", r"\1 ", t, flags=re.I)
     return re.sub(r"^(Lois?(?: organique| de finances)?)\s+L\s+", r"\1 ", t, flags=re.I)   # « n° 242/AN/26/9ème L »
 
 
 def resumer(titre, texte, max_car=350):
-    texte = texte if isinstance(texte, str) else ""
+    texte = _ANCIEN_NOUVEAU.sub(" ", texte if isinstance(texte, str) else "")
     m = _ARTICLE_1.search(texte)
     corps = re.sub(r"\s+", " ", m.group(1) if m else texte).strip()
     if len(corps) > max_car:
@@ -109,17 +136,18 @@ def extraire_infos(titre, texte):
     texte = texte if isinstance(texte, str) else ""
     infos = {"numero": None, "date_signature": None, "modifie": []}
     cible = sans_accents(titre)
-    m = re.search(r"n[°ºo]\s*([\w\-./]+)", titre or "")
+    m = re.search(NUMERO, titre or "", flags=re.I)
     fin_numero = 0
     if m:
-        infos["numero"] = m.group(1).strip(".")
-        fin_numero = re.search(r"n[°ºo]\s*[\w\-./]+", cible).end()   # le texte ne se modifie pas lui-même
+        infos["numero"] = re.sub(rf"^{_PREFIXE}", "", m.group(0), flags=re.I).strip(".")
+        m_cible = re.search(NUMERO, cible)
+        fin_numero = m_cible.end() if m_cible else 0                # le texte ne se modifie pas lui-même
     m = re.search(r"fait\s+[àa]\s+djibouti,?\s+le\s+(\d{1,2})(?:er)?\s+([a-zéû]+)\s+(\d{4})", sans_accents(texte))
     if m and m.group(2) in MOIS:
         infos["date_signature"] = f"{m.group(3)}-{MOIS[m.group(2)]:02d}-{int(m.group(1)):02d}"
     if re.search(r"modifi|abroge|complet", cible):
         infos["modifie"] = re.findall(
-            r"(?:loi|decret|arrete|deliberation|ordonnance)\s+n[°ºo]\s*[\w\-./]+", cible[fin_numero:])[:3]
+            r"(?:loi|decret|arrete|deliberation|ordonnance)\s+" + NUMERO, cible[fin_numero:])[:3]
     return infos
 
 

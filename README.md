@@ -12,7 +12,7 @@ Chaque matin, le système récupère les nouveaux textes publiés sur journaloff
 journalofficiel.dj (API WordPress)
         │  collecteur (chaque jour à 7 h, heure de Djibouti)
         ▼
-  SQLite donnees/veille_jo.db ──► modèle TF-IDF + SVM calibré (modeles/theme_v1.joblib)
+  SQLite donnees/veille_jo.db ──► modèle TF-IDF + SVM calibré (version active : modeles/PRODUCTION)
         │
         ├── API FastAPI (port 8000) ──► interface Streamlit (port 8501)
         │        │                 └──► bot Telegram (abonnements par thème, alertes)
@@ -100,7 +100,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-21 tests : règles de traitement, routes de l'API, et **non-régression du modèle** (un modèle dont le F1 macro baisse de plus de 0,05 par rapport à sa fiche est refusé). Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
+28 tests : règles de traitement, routes de l'API, non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
 
 ## Boucle de réentraînement
 
@@ -117,6 +117,15 @@ git push → CI (test de non-régression) → Render déploie la nouvelle versio
 ```
 
 Retour arrière : `python -m scripts.reentrainer --revenir theme_v1`, puis `git push`.
+
+**La préparation des textes est versionnée avec le modèle.** La fiche de chaque modèle indique la version de `preparer` utilisée pour l'entraîner (`"preparation"`), et la prédiction l'applique. `theme_v1` (préparation 1) coupait le « no » au milieu des mots (« économie » → « eco ») ; `theme_v2` (préparation 2) est entraîné avec la règle corrigée. Un retour arrière vers `theme_v1` lui redonne donc sa propre préparation.
+
+| Version | Préparation | Accuracy (test) | F1 macro (test) | F1 macro, validation croisée 5 plis |
+|---|---|---|---|---|
+| theme_v1 | 1 | 0,8921 | 0,8398 | 0,8340 ± 0,0093 |
+| theme_v2 (en production) | 2 | 0,8913 | 0,8382 | 0,8331 ± 0,0095 |
+
+L'écart entre les deux versions est dix fois plus petit que la variation d'un pli à l'autre : elles se valent. La v2 voit les vrais mots, et les règles corrigées en même temps améliorent 610 résumés (textes « AU LIEU DE : … LIRE : ») et 2 585 numéros de texte.
 
 ## Supervision
 

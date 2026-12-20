@@ -7,10 +7,11 @@ import pytest
 from sklearn.metrics import accuracy_score, f1_score
 
 from veille_jo import config, modele
-from veille_jo.traitement import INCERTAIN, THEMES, preparer
+from veille_jo.traitement import INCERTAIN, THEMES
 
 ECHANTILLON = Path(__file__).parent / "donnees" / "echantillon_test.csv"
-TOLERANCE = 0.05     # l'échantillon (500 textes) est plus petit que le jeu de test complet (2 456 textes)
+TOLERANCE = 0.01     # le modèle est déterministe : on tolère seulement de petits écarts de versions de bibliothèques
+PLANCHER = 0.75      # F1 macro minimal sur l'échantillon, quelle que soit la version
 
 
 @pytest.fixture(scope="module")
@@ -26,11 +27,17 @@ def test_le_modele_se_charge():
 
 
 def test_non_regression_f1_macro(ech):
-    """Même mesure que la fiche du modèle : thème le plus probable, sans seuil."""
+    """Le modèle déployé retrouve le score noté dans sa fiche sur ce même échantillon de 500 textes.
+
+    La comparaison « pas moins bon que la version précédente » est faite à la promotion (scripts/reentrainer.py),
+    sur les 2 456 textes du jeu de test : sur 500 textes, le F1 macro varie trop (thèmes de 1 à 13 textes).
+    """
     m, fiche = modele.charger()
-    predit = m.predict([preparer(t, x) for t, x in zip(ech.titre, ech.contenu_texte)])
+    predit = m.predict(modele.entrees(ech.titre, ech.contenu_texte, fiche))
     f1 = f1_score(ech.theme, predit, labels=THEMES, average="macro", zero_division=0)
-    assert f1 >= fiche["metriques_test"]["f1_macro"] - TOLERANCE, f"F1 macro {f1:.3f} trop bas"
+    assert f1 >= PLANCHER, f"F1 macro {f1:.3f} sous le plancher"
+    assert f1 >= fiche["f1_macro_echantillon_ci"] - TOLERANCE, \
+        f"F1 macro {f1:.3f} : le modèle déployé ne retrouve pas le score de sa fiche ({fiche['f1_macro_echantillon_ci']})"
 
 
 def test_seuil_de_confiance(ech):
@@ -52,9 +59,9 @@ def test_modele_leger_identique(ech, tmp_path):
     """La version allégée (numpy seul, utilisée en ligne) donne les mêmes probabilités que scikit-learn."""
     import numpy as np
     from veille_jo.modele_leger import ModeleLeger, exporter
-    m, _ = modele.charger()
+    m, fiche = modele.charger()
     exporter(m, tmp_path / "leger.npz")
     leger = ModeleLeger(tmp_path / "leger.npz")
-    X = [preparer(t, x) for t, x in zip(ech.titre, ech.contenu_texte)] + ["", "Éducation nationale"]
+    X = modele.entrees(ech.titre, ech.contenu_texte, fiche) + ["", "Éducation nationale"]
     assert list(leger.classes_) == list(m.classes_)
     assert np.abs(leger.predict_proba(X) - m.predict_proba(X)).max() < 1e-6

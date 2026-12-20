@@ -23,11 +23,18 @@ def charger(version=None):
     return joblib.load(chemin), fiche
 
 
+def entrees(titres, textes, fiche):
+    """Textes préparés comme lors de l'entraînement de CE modèle (version de préparation notée dans sa fiche ;
+    absente = 1, celle de theme_v1). Un retour arrière vers une ancienne version reste donc cohérent."""
+    version = fiche.get("preparation", 1)
+    return [preparer(t, x, version=version) for t, x in zip(titres, textes)]
+
+
 def predire_theme(titres, textes, version=None):
     """Renvoie une liste de (theme, confiance). Sous le seuil : « Incertain »."""
     modele, fiche = charger(version)
     seuil = fiche["seuil_confiance"]
-    probas = modele.predict_proba([preparer(t, x) for t, x in zip(titres, textes)])
+    probas = modele.predict_proba(entrees(titres, textes, fiche))
     resultats = []
     for p in probas:
         k = p.argmax()

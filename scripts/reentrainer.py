@@ -33,7 +33,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
 
 from veille_jo import bd, config
-from veille_jo.traitement import THEMES, preparer
+from veille_jo.traitement import PREPARATION, THEMES, preparer
 
 GRAINE = 42
 TOLERANCE = 0.005           # la nouvelle version peut perdre au plus 0,5 point de F1 macro (bruit)
@@ -85,6 +85,19 @@ def evaluer(modele, X, y, seuil):
             "part_incertains": round(float((proba.max(axis=1) < seuil).mean()), 4)}
 
 
+ECHANTILLON_CI = config.RACINE / "tests" / "donnees" / "echantillon_test.csv"
+
+
+def score_echantillon_ci(modele, version_preparation):
+    """F1 macro sur l'échantillon de 500 textes de l'intégration continue, noté dans la fiche :
+    la CI vérifie ensuite que le modèle déployé retrouve exactement ce score (fichier intact, bonne préparation)."""
+    if not ECHANTILLON_CI.exists():
+        return None
+    ech = pd.read_csv(ECHANTILLON_CI).fillna({"contenu_texte": ""})
+    pred = modele.predict([preparer(t, x, version=version_preparation) for t, x in zip(ech.titre, ech.contenu_texte)])
+    return round(float(f1_score(ech.theme, pred, labels=THEMES, average="macro", zero_division=0)), 4)
+
+
 def reentrainer(en_ligne, forcer):
     actuelle = config.VERSION_MODELE
     ancien = joblib.load(config.DOSSIER_MODELES / f"{actuelle}.joblib")
@@ -113,23 +126,29 @@ def reentrainer(en_ligne, forcer):
     print(f"  Entraînement : {len(train)} textes ({len(ajouts)} ajoutés), test : {len(test)} textes, "
           f"{modifies} étiquette(s) corrigée(s)")
 
-    X_train = [preparer(t, x) for t, x in zip(train.titre, train.contenu_texte)]
-    X_test = [preparer(t, x) for t, x in zip(test.titre, test.contenu_texte)]
+    # Chaque version est évaluée avec SA préparation (celle de son entraînement) : comparaison juste
+    prep_ancien = fiche.get("preparation", 1)
+    X_train = [preparer(t, x, version=PREPARATION) for t, x in zip(train.titre, train.contenu_texte)]
+    X_test = [preparer(t, x, version=PREPARATION) for t, x in zip(test.titre, test.contenu_texte)]
+    X_test_ancien = [preparer(t, x, version=prep_ancien) for t, x in zip(test.titre, test.contenu_texte)]
     t0 = time.perf_counter()
     nouveau = clone(ancien).fit(X_train, train.theme)          # mêmes réglages que la version en production
     duree = time.perf_counter() - t0
 
     seuil = fiche["seuil_confiance"]
-    m_ancien, m_nouveau = evaluer(ancien, X_test, test.theme, seuil), evaluer(nouveau, X_test, test.theme, seuil)
-    print(f"  {actuelle:<10} : accuracy {m_ancien['accuracy']}  F1 macro {m_ancien['f1_macro']}")
+    m_ancien = evaluer(ancien, X_test_ancien, test.theme, seuil)
+    m_nouveau = evaluer(nouveau, X_test, test.theme, seuil)
+    print(f"  {actuelle:<10} : accuracy {m_ancien['accuracy']}  F1 macro {m_ancien['f1_macro']}  "
+          f"(préparation v{prep_ancien})")
     numero = max([int(e["version"].split("_v")[1]) for e in lire_registre()] + [int(actuelle.split("_v")[1])]) + 1
     version = f"theme_v{numero}"
     print(f"  {version:<10} : accuracy {m_nouveau['accuracy']}  F1 macro {m_nouveau['f1_macro']}  "
-          f"(entraîné en {duree:.0f} s)")
+          f"(préparation v{PREPARATION}, entraîné en {duree:.0f} s)")
 
     promue = m_nouveau["f1_macro"] >= m_ancien["f1_macro"] - TOLERANCE
     entree = {"version": version, "parent": actuelle, "date": datetime.now().isoformat(timespec="seconds"),
               "nouvelles_etiquettes": len(corrections), "sources": sources,
+              "preparation": {"parent": prep_ancien, "candidat": PREPARATION},
               "metriques_test": {"parent": m_ancien, "candidat": m_nouveau},
               "decision": "promue" if promue else "refusée (F1 macro en baisse)"}
     ecrire_registre(lire_registre() + [entree])
@@ -139,10 +158,11 @@ def reentrainer(en_ligne, forcer):
         return
     joblib.dump(nouveau, config.DOSSIER_MODELES / f"{version}.joblib", compress=3)
     nouvelle_fiche = {**{k: v for k, v in fiche.items() if k != "comparaison"},
-                      "version": version, "parent": actuelle, "cree_le": entree["date"],
+                      "version": version, "parent": actuelle, "cree_le": entree["date"], "preparation": PREPARATION,
                       "donnees": {"entrainement": len(train), "test": len(test), "graine": GRAINE,
                                   "nouvelles_etiquettes": len(corrections)},
                       "metriques_test": {"accuracy": m_nouveau["accuracy"], "f1_macro": m_nouveau["f1_macro"]},
+                      "f1_macro_echantillon_ci": score_echantillon_ci(nouveau, PREPARATION),
                       "confiance_moyenne_test": m_nouveau["confiance_moyenne"]}
     (config.DOSSIER_MODELES / f"{version}.json").write_text(
         json.dumps(nouvelle_fiche, ensure_ascii=False, indent=2), encoding="utf-8")

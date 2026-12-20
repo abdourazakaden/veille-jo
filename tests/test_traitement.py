@@ -17,6 +17,20 @@ def test_le_numero_et_le_sigle_sont_retires():
     assert "recrutement" in entree
 
 
+def test_la_preparation_ne_coupe_plus_les_mots():
+    """Défaut de theme_v1 : le « no » au milieu des mots était pris pour un numéro (« Economie » -> « Eco »)."""
+    entree = preparer("Décret N°2025/071/PR/MI pourvoyant l'intérim du Ministre de l'Economie et de l'Innovation",
+                      "Article 1er : renouvellement des membres nommés le 3 novembre, no 45 du registre.")
+    for mot in ["Economie", "Innovation", "renouvellement", "nommés", "novembre"]:
+        assert mot in entree
+    assert "2025/071" not in entree and "MI" not in entree.split() and "45" not in entree
+
+
+def test_la_preparation_v1_reste_celle_de_theme_v1():
+    """Pour un retour arrière vers theme_v1, son ancienne préparation doit rester identique."""
+    assert "l'Eco et" in preparer("Ministre de l'Economie et des Finances", "", version=1)
+
+
 def test_resume_prend_l_article_1():
     texte = "Vu la Constitution ;\nArticle 1er : Il est créé un comité national.\nArticle 2 : Le comité comprend ..."
     r = resumer("Décret n° 2010-01/PR portant création d'un comité", texte)
@@ -29,8 +43,33 @@ def test_resume_est_tronque():
     assert len(r["essentiel"]) <= 352 and r["essentiel"].endswith("…")
 
 
+def test_resume_d_un_texte_modificatif():
+    """« AU LIEU DE : … LIRE : » : le résumé montre la nouvelle version, pas l'ancienne (texte n° 272134)."""
+    texte = ("Article 1er : Les dispositions de l'article 3 du Décret n°2017-053/PR/MID sont modifiées comme suit :\n"
+             "AU LIEU DE :\nArticle 3 : valable pour une durée de 5 ans.\n"
+             "LIRE :\nArticle 3 : La durée de validité du passeport est fixée à dix (10) ans.\n"
+             "Article 2 : Toutes les autres dispositions demeurent inchangées.")
+    essentiel = resumer("Décret n° 2026-240/PR/MI portant modification", texte)["essentiel"]
+    assert "dix (10) ans" in essentiel
+    assert "AU LIEU DE" not in essentiel and "5 ans" not in essentiel and "inchangées" not in essentiel
+
+
 def test_titre_de_loi_nettoye():
     assert nettoyer_titre("Loi n° 242/AN/26/9ème L portant approbation") == "Loi portant approbation"
+
+
+def test_titre_sans_numero_garde_ses_mots():
+    assert nettoyer_titre("Arrêté nommant les membres du jury") == "Arrêté nommant les membres du jury"
+    assert nettoyer_titre("Arrête N°2025/071/PR/MI portant nomination") == "Arrête portant nomination"
+
+
+def test_numero_en_majuscules_et_titre_sans_numero():
+    assert extraire_infos("Arrête N°2025/071/PR/MI portant nomination des membres", "")["numero"] == "2025/071/PR/MI"
+    assert extraire_infos("Décision n° ‘70-824/SG/FP portant nomination", "")["numero"] == "70-824/SG/FP"
+    assert extraire_infos("Arrêté n° «n°598 approuvant l'adjudication", "")["numero"] == "598"
+    assert extraire_infos("Décret no 45 fixant", "")["numero"] == "45"
+    assert extraire_infos("Décret portant nomination du Directeur de l'Economie", "")["numero"] is None
+    assert extraire_infos("Décret n° 2024-1/PR modifiant le décret nommant les membres", "")["modifie"] == []
 
 
 def test_informations_cles():
