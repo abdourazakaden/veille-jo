@@ -174,6 +174,16 @@ def retour(r: Retour):
     return {"statut": "merci", "texte_id": r.texte_id}
 
 
+@app.get("/retours", tags=["Boucle de retour"])
+def lister_retours(x_token: str = Header(...)):
+    """Exporte les corrections des utilisateurs pour le réentraînement (réservé à l'administrateur)."""
+    if x_token != TOKEN_ADMIN:
+        raise HTTPException(403, "Jeton invalide")
+    with bd.ouvrir() as c:
+        return [dict(l) for l in c.execute(
+            "SELECT texte_id, theme_predit, theme_propose, cree_le FROM retours ORDER BY id")]
+
+
 @app.get("/stats", tags=["Service"])
 def stats():
     with bd.ouvrir() as c:

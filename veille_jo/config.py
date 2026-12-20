@@ -7,7 +7,10 @@ RACINE = Path(__file__).resolve().parent.parent
 # Base de données SQLite et modèles
 CHEMIN_BD = Path(os.getenv("VEILLE_JO_BD", RACINE / "donnees" / "veille_jo.db"))
 DOSSIER_MODELES = Path(os.getenv("VEILLE_JO_MODELES", RACINE / "modeles"))
-VERSION_MODELE = os.getenv("VEILLE_JO_VERSION_MODELE", "theme_v1")
+# Version en production : fichier modeles/PRODUCTION (écrit par scripts/reentrainer.py, retour arrière possible)
+_PRODUCTION = DOSSIER_MODELES / "PRODUCTION"
+VERSION_MODELE = os.getenv("VEILLE_JO_VERSION_MODELE") or (
+    _PRODUCTION.read_text(encoding="utf-8").strip() if _PRODUCTION.exists() else "theme_v1")
 
 # Source : API publique WordPress du Journal officiel
 URL_API = os.getenv("VEILLE_JO_URL_API", "https://www.journalofficiel.dj/wp-json/wp/v2")

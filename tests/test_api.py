@@ -67,6 +67,14 @@ def test_retour(client):
     assert client.post("/retour", json={"texte_id": 999, "theme_propose": "Santé et affaires sociales"}).status_code == 404
 
 
+def test_export_des_retours_pour_reentrainement(client):
+    from api.main import TOKEN_ADMIN
+    client.post("/retour", json={"texte_id": 1, "theme_propose": "Travail, emploi et protection sociale"})
+    assert client.get("/retours", headers={"X-Token": "mauvais"}).status_code == 403
+    retours = client.get("/retours", headers={"X-Token": TOKEN_ADMIN}).json()
+    assert retours[-1]["texte_id"] == 1 and retours[-1]["theme_propose"] == "Travail, emploi et protection sociale"
+
+
 def test_collecte_protegee(client):
     assert client.post("/collecter", headers={"X-Token": "mauvais"}).status_code == 403
 

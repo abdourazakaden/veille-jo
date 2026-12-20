@@ -102,6 +102,22 @@ pytest
 
 21 tests : règles de traitement, routes de l'API, et **non-régression du modèle** (un modèle dont le F1 macro baisse de plus de 0,05 par rapport à sa fiche est refusé). Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
 
+## Boucle de réentraînement
+
+```
+utilisateurs (bouton « Thème incorrect ? ») ─► table retours ─┐
+annotations manuelles (donnees/a_annoter.csv) ───────────────┤
+                                                              ▼
+python -m scripts.reentrainer [--en-ligne]   (corrections du site en ligne via /api/retours)
+   → entraîne theme_vN+1 (mêmes réglages, même découpage que le notebook 03)
+   → compare avec la version en production sur le même jeu de test
+   → promue seulement si le F1 macro ne baisse pas (tolérance 0,5 point), sinon refusée
+   → trace de chaque essai dans modeles/registre.json, version active dans modeles/PRODUCTION
+git push → CI (test de non-régression) → Render déploie la nouvelle version
+```
+
+Retour arrière : `python -m scripts.reentrainer --revenir theme_v1`, puis `git push`.
+
 ## Supervision
 
 Le tableau Grafana suit le nombre de textes, l'âge de la dernière collecte, la latence de l'API, et la **dérive du modèle** : confiance moyenne des 100 derniers textes publiés comparée à celle du test, et part de textes « Incertain ».

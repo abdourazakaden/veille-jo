@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='utf-8'?>
+<scheme version="2.0" title="Veille JO - comparaison des modèles de thème" description="Protocole de la diapo 13 du cours (M. Mephu) : mêmes données (découpage du notebook 03), même modèle (TF-IDF + apprenant), même validation (jeu de test indépendant), même mesure (accuracy et macro-F1). Réglages détaillés : validation_orange/GUIDE_ORANGE.md">
+	<nodes>
+		<node id="0" name="Corpus" qualified_name="orangecontrib.text.widgets.owcorpus.OWCorpus" project_name="Orange3-Text" version="" title="Corpus entraînement (entrainement.csv)" position="(80, 140)" />
+		<node id="1" name="Preprocess Text" qualified_name="orangecontrib.text.widgets.owpreprocess.OWPreprocess" project_name="Orange3-Text" version="" title="Preprocess Text (entraînement)" position="(260, 140)" />
+		<node id="2" name="Bag of Words" qualified_name="orangecontrib.text.widgets.owbagofwords.OWTBagOfWords" project_name="Orange3-Text" version="" title="Bag of Words (entraînement)" position="(440, 140)" />
+		<node id="3" name="Corpus" qualified_name="orangecontrib.text.widgets.owcorpus.OWCorpus" project_name="Orange3-Text" version="" title="Corpus test (test.csv)" position="(80, 460)" />
+		<node id="4" name="Preprocess Text" qualified_name="orangecontrib.text.widgets.owpreprocess.OWPreprocess" project_name="Orange3-Text" version="" title="Preprocess Text (test)" position="(260, 460)" />
+		<node id="5" name="Bag of Words" qualified_name="orangecontrib.text.widgets.owbagofwords.OWTBagOfWords" project_name="Orange3-Text" version="" title="Bag of Words (test)" position="(440, 460)" />
+		<node id="6" name="Test and Score" qualified_name="Orange.widgets.evaluate.owtestandscore.OWTestAndScore" project_name="Orange3" version="" title="Test and Score" position="(760, 300)" />
+		<node id="7" name="Logistic Regression" qualified_name="Orange.widgets.model.owlogisticregression.OWLogisticRegression" project_name="Orange3" version="" title="Logistic Regression" position="(560, 220)" />
+		<node id="8" name="SVM" qualified_name="Orange.widgets.model.owsvm.OWSVM" project_name="Orange3" version="" title="SVM" position="(560, 290)" />
+		<node id="9" name="kNN" qualified_name="Orange.widgets.model.owknn.OWKNNLearner" project_name="Orange3" version="" title="kNN" position="(560, 360)" />
+		<node id="10" name="Random Forest" qualified_name="Orange.widgets.model.owrandomforest.OWRandomForest" project_name="Orange3" version="" title="Random Forest" position="(560, 430)" />
+	</nodes>
+	<links>
+		<link id="0" source_node_id="0" sink_node_id="1" source_channel="Corpus" sink_channel="Corpus" enabled="true" />
+		<link id="1" source_node_id="1" sink_node_id="2" source_channel="Corpus" sink_channel="Corpus" enabled="true" />
+		<link id="2" source_node_id="2" sink_node_id="6" source_channel="Corpus" sink_channel="Data" enabled="true" />
+		<link id="3" source_node_id="3" sink_node_id="4" source_channel="Corpus" sink_channel="Corpus" enabled="true" />
+		<link id="4" source_node_id="4" sink_node_id="5" source_channel="Corpus" sink_channel="Corpus" enabled="true" />
+		<link id="5" source_node_id="5" sink_node_id="6" source_channel="Corpus" sink_channel="Test Data" enabled="true" />
+		<link id="6" source_node_id="7" sink_node_id="6" source_channel="Learner" sink_channel="Learner" enabled="true" />
+		<link id="7" source_node_id="8" sink_node_id="6" source_channel="Learner" sink_channel="Learner" enabled="true" />
+		<link id="8" source_node_id="9" sink_node_id="6" source_channel="Learner" sink_channel="Learner" enabled="true" />
+		<link id="9" source_node_id="10" sink_node_id="6" source_channel="Learner" sink_channel="Learner" enabled="true" />
+	</links>
+	<annotations>
+		<text id="0" type="text/plain" rect="(60, 0, 820, 110)" font-family="Segoe UI" font-size="13">VEILLE JO - Validation du modèle de thème (protocole de la diapo 13)
+1. Corpus : ouvrir entrainement.csv (en haut) et test.csv (en bas). Text feature = texte, cible = theme.
+2. Preprocess Text (x2) : Lowercase + Remove accents, Regexp [^\W\d_]{2,}, Most frequent tokens = 10 000.
+3. Bag of Words (x2) : Sublinear, IDF, L2.    4. Test and Score : « Test on test data », lire CA et F1.</text>
+		<text id="1" type="text/plain" rect="(60, 560, 820, 60)" font-family="Segoe UI" font-size="12">Chiffres de référence (vocabulaire complet, script comparer_dans_orange.py) : régression logistique CA 0,888 / F1 0,831 · SVM linéaire 0,893 / 0,837 · kNN 0,852 / 0,781 · forêt aléatoire 0,816 / 0,691.</text>
+	</annotations>
+	<thumbnail />
+	<node_properties />
+</scheme>
