@@ -7,3 +7,5 @@ donnees/*.csv
 construction_space/
 .pytest_cache/
 modeles/*_leger.npz
+validation_orange/*.csv
+!validation_orange/resultats_orange.csv
