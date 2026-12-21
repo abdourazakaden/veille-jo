@@ -100,8 +100,13 @@ def preparer(titre, texte, n=3000, version=PREPARATION):
 
 
 # --------------------------------------------------------------- résumé extractif (notebook 03)
+# « Article 1 » ne doit pas être suivi d'un chiffre : sinon « Article 10 » ou « l'article 152 » passaient pour l'article 1er.
+# « Article ler » : erreur de numérisation des anciens textes (la lettre l au lieu du chiffre 1), 353 textes.
+# « Article I : » : numérotation en chiffres romains (98 textes) ; l'article suivant (« Article II : ») arrête l'extraction.
+_UN = r"(?:1(?:er)?(?!\d)|l\s*er\b|I(?=\s*[:.\-—–]))"
 _ARTICLE_1 = re.compile(
-    r"(?:article\s*(?:1(?:er)?|premier|unique)|art\.?\s*1(?:er)?)\s*[:.\-—–]*\s*(.+?)(?=\n\s*(?:article|art\.?)\s*\d|\Z)",
+    rf"(?:article\s*(?:{_UN}|premier|unique)|art\.?\s*{_UN})\s*[:.\-—–]*\s*(.+?)"
+    r"(?=\n\s*(?:article|art\.?)\s*(?:\d|[IVX]+\s*[:.\-—–])|\Z)",
     flags=re.I | re.S)
 
 

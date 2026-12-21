@@ -62,17 +62,23 @@ class ModeleLeger:
             termes += [" ".join(mots[i:i + n]) for i in range(len(mots) - n + 1)]
         return termes
 
-    def _proba(self, texte):
+    def poids_tfidf(self, texte):
+        """(indices des termes connus, poids TF-IDF normalisés) : la même chose que TfidfVectorizer.transform."""
         compte = {}
         for t in self._termes(texte):
             i = self.vocabulaire.get(t)
             if i is not None:
                 compte[i] = compte.get(i, 0) + 1
+        if not compte:
+            return np.zeros(0, dtype=np.int64), np.zeros(0)
+        idx = np.fromiter(compte, dtype=np.int64)
+        w = np.array([math.log(c) + 1 for c in compte.values()]) * self.idf[idx]          # TF sous-linéaire × IDF
+        return idx, w / np.linalg.norm(w)                                                   # norme L2
+
+    def _proba(self, texte):
+        idx, w = self.poids_tfidf(texte)
         k = len(self.intercept)                                   # nombre de modèles calibrés
-        if compte:
-            idx = np.fromiter(compte, dtype=np.int64)
-            w = np.array([math.log(c) + 1 for c in compte.values()]) * self.idf[idx]   # TF sous-linéaire × IDF
-            w /= np.linalg.norm(w)                                                         # norme L2
+        if len(idx):
             score = np.tensordot(w, self.coef[idx].astype(np.float64), axes=1) + self.intercept
         else:
             score = self.intercept.copy()

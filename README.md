@@ -16,6 +16,7 @@ journalofficiel.dj (API WordPress)
         │
         ├── API FastAPI (port 8000) ──► interface Streamlit (port 8501)
         │        │                 └──► bot Telegram + chaîne publique (alertes, mots-clés par thème)
+        │        ├── résumé CamemBERT (port 8100, Docker local seulement)
         │        └── /metrics ──► Prometheus (9090) ──► Grafana (3000)
         └── retours des utilisateurs (« thème incorrect ? ») → réentraînement
 ```
@@ -27,6 +28,7 @@ journalofficiel.dj (API WordPress)
 | `notebooks/01_collecte.ipynb` | Collecte des 58 240 textes, avec reprise en cas de coupure |
 | `notebooks/02_exploration_qualite.ipynb` | Qualité des données, règle du type, thèmes tirés des institutions |
 | `notebooks/03_modeles.ipynb` | Comparaison des modèles, choix, seuil, résumé, sauvegarde du modèle |
+| `notebooks/04_resumes.ipynb` | Résumé par règles ou par CamemBERT : mesures sur 50 textes, grille de notation à l'aveugle |
 
 Résultats du modèle retenu (jeu de test) : accuracy 0,892, F1 macro 0,840 ; règle du type : F1 macro 0,995.
 
@@ -41,10 +43,60 @@ docker compose up -d --build
 |---|---|
 | Interface web | http://localhost:8501 |
 | API (documentation) | http://localhost:8000/docs |
+| Résumé CamemBERT (documentation) | http://localhost:8100/docs |
 | Prometheus | http://localhost:9090 |
 | Grafana (tableau « Veille JO – supervision ») | http://localhost:3000 |
 
 La base `donnees/veille_jo.db` doit exister : elle est créée par le notebook 01 (puis 02) et remplie par `python -m scripts.predire_tout`.
+
+Le premier `docker compose up --build` télécharge environ 1 Go pour le service CamemBERT (PyTorch et le modèle).
+
+## Tester le modèle sur un fichier
+
+Page « Tester le modèle » du site : on dépose un extrait du Journal officiel (PDF, Word ou texte, 10 Mo au maximum).
+Le site lit le fichier en mémoire, sans l'enregistrer (`veille_jo/fichiers.py`) :
+- il repère chaque texte (« Décret n°… », « Arrêté n°… ») et propose de choisir quand le fichier en contient plusieurs ;
+- il retire le préambule (« VU… », « DÉCRÈTE ») : comme les textes du site sur lesquels le modèle a appris, le
+  corps commence à l'article 1er ;
+- il affiche le type, le thème, les 3 thèmes les plus probables, les mots qui ont le plus compté et le résumé.
+
+Pour une démonstration, ouvrez un texte sur journalofficiel.dj, imprimez-le en PDF depuis le navigateur
+(Ctrl+P → « Enregistrer au format PDF »), puis déposez-le. Pour le décret n° 2026-216, le résultat est identique à
+celui de la collecte automatique : Finances, budget et économie, confiance 85 %, même résumé.
+Un PDF scanné (une image) n'a pas de texte à lire : il faudrait une reconnaissance de caractères, non prise en charge.
+
+Les mots qui ont compté sont calculés à partir du modèle : pour chaque terme du texte, son poids TF-IDF multiplié
+par le coefficient du SVM pour le thème choisi. L'API les renvoie aussi (`POST /api/predire`, champs `probabilites`
+et `mots_cles`).
+
+## Deux résumés : règles et CamemBERT
+
+Le résumé de production est extrait par une **règle** : l'article 1er du texte, qui porte en général la décision.
+Un second résumé, fait par un **modèle de langage**, est proposé en local :
+[`dangvantuan/sentence-camembert-base`](https://huggingface.co/dangvantuan/sentence-camembert-base),
+une version de CamemBERT entraînée à comparer des phrases (`veille_jo/resume_ia.py`).
+
+Le modèle découpe le texte en phrases et retire les formules sans intérêt (publication, signature, ancienne version
+d'un texte modifié). Il garde ensuite les phrases les plus proches de l'objet du texte et du reste du texte, dans la
+limite de 350 caractères. C'est un résumé **extractif** : chaque mot vient du texte officiel, le modèle ne peut
+inventer ni date ni montant.
+
+Comparaison sur 50 textes réglementaires (`notebooks/04_resumes.ipynb`) :
+
+| | Règles (production) | CamemBERT |
+|---|---|---|
+| Bruit (formules, signature) | 0 % | 0 % |
+| Nombres inventés | 0 % | 0 % |
+| Article 1er couvert | 100 % | 60 % |
+| Temps par texte | < 1 ms | ≈ 1 s |
+| Modèle | aucun | 440 Mo |
+
+Les règles restent en production : elles sont instantanées et vont droit à la décision, alors que CamemBERT choisit
+parfois une phrase secondaire. Par exemple, il retient les frais d'une mission plutôt que la mission elle-même.
+CamemBERT tourne comme **service séparé** (`resumeur/`, port 8100) dans Docker Compose. L'API l'appelle par
+`GET /textes/{id}/resume-ia`, et le site affiche alors un bouton « Résumé CamemBERT » sur chaque texte.
+En ligne, PyTorch et le modèle dépasseraient les 512 Mo de l'offre gratuite de Render : sans
+`VEILLE_JO_URL_RESUMEUR`, le service en ligne garde les règles seules et fonctionne comme avant.
 
 ## Déploiement en ligne (Render + Hugging Face + GitHub Actions)
 
@@ -131,7 +183,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-40 tests : règles de traitement, routes de l'API, alertes Telegram (sans rien envoyer), non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
+61 tests : règles de traitement, lecture des fichiers déposés (PDF et Word fabriqués dans le test), routes de l'API, alertes Telegram (sans rien envoyer), résumé CamemBERT (avec un encodeur factice, sans télécharger le modèle), non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
 
 ## Boucle de réentraînement
 

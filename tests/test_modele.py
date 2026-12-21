@@ -65,3 +65,17 @@ def test_modele_leger_identique(ech, tmp_path):
     X = modele.entrees(ech.titre, ech.contenu_texte, fiche) + ["", "Éducation nationale"]
     assert list(leger.classes_) == list(m.classes_)
     assert np.abs(leger.predict_proba(X) - m.predict_proba(X)).max() < 1e-6
+
+
+def test_explication_identique_en_ligne(monkeypatch, tmp_path):
+    """Les thèmes les plus probables et les mots qui ont compté sont les mêmes avec la version allégée."""
+    from veille_jo.modele_leger import ModeleLeger, exporter
+    titre = "Arrêté portant organisation des centres de santé communautaires"
+    texte = "Article 1er : Les centres de santé assurent les soins primaires et la vaccination des enfants."
+    complet = modele.expliquer(titre, texte)
+    assert complet["probabilites"][0]["theme"] == "Santé et affaires sociales"
+    assert len(complet["probabilites"]) == 3 and {"sante", "vaccination"} <= {m["terme"] for m in complet["mots_cles"]}
+    m, fiche = modele.charger()
+    exporter(m, tmp_path / "leger.npz")
+    monkeypatch.setattr(modele, "charger", lambda version=None: (ModeleLeger(tmp_path / "leger.npz"), fiche))
+    assert modele.expliquer(titre, texte) == complet

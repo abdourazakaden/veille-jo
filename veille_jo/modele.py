@@ -4,6 +4,7 @@ import os
 from functools import lru_cache
 
 import joblib
+import numpy as np
 
 from . import config
 from .traitement import INCERTAIN, preparer
@@ -41,3 +42,33 @@ def predire_theme(titres, textes, version=None):
         theme = modele.classes_[k] if p[k] >= seuil else INCERTAIN
         resultats.append((theme, float(p[k])))
     return resultats
+
+
+def expliquer(titre, texte, n_themes=3, n_mots=8, version=None):
+    """Ce qui a guidé la décision, pour la démonstration : les thèmes les plus probables, et les termes du texte
+    qui ont le plus poussé vers le premier (poids TF-IDF du terme × coefficient du SVM pour ce thème,
+    moyenne des 3 SVM calibrés). Les termes sont écrits comme le modèle les voit : minuscules, sans accents."""
+    modele, fiche = charger(version)
+    x = entrees([titre], [texte], fiche)[0]
+    p = modele.predict_proba([x])[0]
+    ordre = np.argsort(-p)
+    k = ordre[0]
+    if hasattr(modele, "poids_tfidf"):                         # version allégée (en ligne)
+        idx, w = modele.poids_tfidf(x)
+        coef = modele.coef[idx, :, k].astype(np.float64).mean(axis=1)
+    else:                                                      # pipeline scikit-learn
+        vec, clf = modele.steps[0][1], modele.steps[-1][1]
+        ligne = vec.transform([x])
+        idx, w = ligne.indices, ligne.data
+        coef = np.mean([cc.estimator.coef_[k] for cc in clf.calibrated_classifiers_], axis=0)[idx]
+    contrib = w * coef
+    meilleurs = [j for j in np.argsort(-contrib, kind="stable")[:n_mots] if contrib[j] > 0]
+    voulus = {int(idx[j]) for j in meilleurs}
+    if hasattr(modele, "poids_tfidf"):
+        noms = {i: t for t, i in modele.vocabulaire.items() if i in voulus}
+    else:
+        noms = {i: t for t, i in vec.vocabulary_.items() if i in voulus}
+    termes = [noms[int(idx[j])] for j in meilleurs]
+    return {"probabilites": [{"theme": str(modele.classes_[j]), "proba": round(float(p[j]), 3)}
+                             for j in ordre[:n_themes]],
+            "mots_cles": [{"terme": t, "poids": round(float(contrib[j]), 4)} for t, j in zip(termes, meilleurs)]}

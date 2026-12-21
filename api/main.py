@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional
 
+import requests
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
@@ -97,7 +98,8 @@ def sante():
         actualiser_jauges(c)
         n = c.execute("SELECT COUNT(*) FROM textes").fetchone()[0]
     _, fiche = modele.charger()
-    return {"statut": "ok", "textes": n, "modele": fiche["version"], "algorithme": fiche["algorithme"]}
+    return {"statut": "ok", "textes": n, "modele": fiche["version"], "algorithme": fiche["algorithme"],
+            "resume_ia": bool(config.URL_RESUMEUR)}
 
 
 @app.get("/themes", tags=["Textes"])
@@ -144,6 +146,34 @@ def texte(texte_id: int):
     return d
 
 
+def resume_ia(titre, texte):
+    """Résumé CamemBERT demandé au service « resumeur » (version Docker locale). None s'il n'est pas disponible."""
+    if not config.URL_RESUMEUR:
+        return None
+    try:
+        r = requests.post(f"{config.URL_RESUMEUR}/resumer", json={"titre": titre, "texte": texte or ""}, timeout=60)
+        r.raise_for_status()
+        return r.json()["resume"]
+    except (requests.RequestException, KeyError, ValueError):
+        return None
+
+
+@app.get("/textes/{texte_id}/resume-ia", tags=["Textes"])
+def texte_resume_ia(texte_id: int):
+    """Résumé extractif par CamemBERT : le modèle choisit les phrases du texte, sans rien rédiger.
+    Disponible seulement avec la version Docker locale (service « resumeur »)."""
+    if not config.URL_RESUMEUR:
+        raise HTTPException(503, "Résumé CamemBERT indisponible ici : il tourne dans la version Docker locale")
+    with bd.ouvrir() as c:
+        l = c.execute("SELECT titre, contenu_texte FROM textes WHERE id = ?", (texte_id,)).fetchone()
+    if l is None:
+        raise HTTPException(404, "Texte introuvable")
+    res = resume_ia(l["titre"], l["contenu_texte"])
+    if res is None:
+        raise HTTPException(502, "Le service de résumé CamemBERT ne répond pas")
+    return {"texte_id": texte_id, "resume_ia": res, "methode": "CamemBERT extractif"}
+
+
 class Demande(BaseModel):
     titre: str = Field(..., examples=["Arrêté portant nomination des membres du conseil d'administration du Port"])
     texte: str = Field("", examples=["Article 1er : Sont nommés membres du conseil d'administration ..."])
@@ -151,12 +181,14 @@ class Demande(BaseModel):
 
 @app.post("/predire", tags=["Modèle"])
 def predire(d: Demande):
-    """Classe un texte quelconque (démonstration du modèle en direct)."""
+    """Classe un texte quelconque (démonstration du modèle en direct). Renvoie aussi ce qui a guidé la décision :
+    les 3 thèmes les plus probables et les termes du texte qui ont le plus compté."""
     theme, conf = modele.predire_theme([d.titre], [d.texte])[0]
     m.PREDICTIONS.labels(theme).inc()
     return {"type_texte": predire_type(d.titre), "theme": theme, "confiance": round(conf, 3),
-            "resume": resumer(d.titre, d.texte), "infos": extraire_infos(d.titre, d.texte),
-            "modele": modele.charger()[1]["version"]}
+            **modele.expliquer(d.titre, d.texte),
+            "resume": resumer(d.titre, d.texte), "resume_ia": resume_ia(d.titre, d.texte),
+            "infos": extraire_infos(d.titre, d.texte), "modele": modele.charger()[1]["version"]}
 
 
 class Retour(BaseModel):

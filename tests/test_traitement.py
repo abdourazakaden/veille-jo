@@ -93,3 +93,28 @@ def test_textes_nominatifs():
 
 def test_html_vers_texte():
     assert html_vers_texte("<p>Article 1&nbsp;: test</p><p>Article 2</p>") == "Article 1 : test\nArticle 2"
+
+
+def test_article_10_n_est_pas_l_article_1er():
+    texte = ("Les délais peuvent être dépassés sur autorisation du juge, conformément à l'article 152 du Code.\n"
+             "Article 10 : La procédure est gratuite devant la juridiction.")
+    r = resumer("Loi portant code de procédure", texte)["essentiel"]
+    assert not r.startswith(("0 :", "52 "))
+    assert r.startswith("Les délais peuvent être dépassés")      # pas d'article 1er : début du texte
+    assert resumer("Décret", "Article 1er : Le décret entre en vigueur.\nArticle 10 : Fin.")["essentiel"] \
+        == "Le décret entre en vigueur."
+
+
+def test_article_ler_erreur_de_numerisation():
+    texte = "Article ler : Il est créé une Cour suprême dont le siège est fixé dans la capitale.\nArticle 2 : Fin."
+    assert resumer("Loi portant création de la Cour suprême", texte)["essentiel"] == \
+        "Il est créé une Cour suprême dont le siège est fixé dans la capitale."
+
+
+def test_article_en_chiffres_romains():
+    texte = ("Article I : Est approuvé le budget prévisionnel de l'exercice 2018 de la CAMME.\n"
+             "Article II : Ce budget s'élève à 1 712 945 482 FDJ.")
+    assert resumer("Arrêté approuvant le budget", texte)["essentiel"] == \
+        "Est approuvé le budget prévisionnel de l'exercice 2018 de la CAMME."
+    # « Article indique » n'est pas un article I
+    assert resumer("Décret", "L'article indique la règle.\nArticle 2 : Fin.")["essentiel"].startswith("L'article indique")

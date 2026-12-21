@@ -59,6 +59,8 @@ def test_predire(client):
                                       "texte": "Article 1er : santé publique, hôpitaux et vaccination."}).json()
     assert r["type_texte"] == "Décret"
     assert r["theme"] == "Santé et affaires sociales"
+    assert r["probabilites"][0]["theme"] == r["theme"] and len(r["probabilites"]) == 3
+    assert "vaccination" in [m["terme"] for m in r["mots_cles"]]
 
 
 def test_retour(client):
@@ -143,3 +145,34 @@ def test_essai_de_bout_en_bout(client, chaine, monkeypatch):
     assert r["2_classement"]["type"] == "Décret" and r["3_resume"].startswith("Le présent décret organise")
     assert r["4_alerte"]["messages_envoyes"] == 1
     assert len(chaine) == 1 and "https://www.journalofficiel.dj/t1" in chaine[0][1]
+
+
+def test_resume_camembert_absent_en_ligne(client):
+    """En ligne (sans service « resumeur ») : le reste fonctionne, le résumé CamemBERT est signalé indisponible."""
+    assert client.get("/sante").json()["resume_ia"] is False
+    assert client.get("/textes/1/resume-ia").status_code == 503
+    r = client.post("/predire", json={"titre": "Décret portant organisation des hôpitaux", "texte": ""}).json()
+    assert r["resume_ia"] is None and r["resume"]["titre"]
+
+
+def test_resume_camembert_avec_le_service(client, monkeypatch):
+    import requests
+
+    class Reponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"resume": "Le présent décret organise les hôpitaux publics."}
+    appels = []
+    monkeypatch.setattr(config, "URL_RESUMEUR", "http://resumeur:8100")
+    monkeypatch.setattr(requests, "post", lambda url, **k: appels.append((url, k["json"])) or Reponse())
+    r = client.get("/textes/1/resume-ia")
+    assert r.status_code == 200 and r.json()["resume_ia"] == "Le présent décret organise les hôpitaux publics."
+    assert appels[0][0] == "http://resumeur:8100/resumer" and appels[0][1]["titre"].startswith("Décret")
+    assert client.get("/textes/999/resume-ia").status_code == 404
+
+    def panne(url, **_):
+        raise requests.ConnectionError("service arrêté")
+    monkeypatch.setattr(requests, "post", panne)
+    assert client.get("/textes/1/resume-ia").status_code == 502       # service arrêté : erreur claire

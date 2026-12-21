@@ -1,4 +1,5 @@
-# Veille JO : les 6 services, lancés avec  docker compose up -d
+# Veille JO : les 7 services, lancés avec  docker compose up -d
+#   (le service « resumeur » CamemBERT télécharge environ 1 Go à sa première construction)
 #   Interface : http://localhost:8501     API : http://localhost:8000/docs
 #   Grafana   : http://localhost:3000     Prometheus : http://localhost:9090
 
@@ -10,6 +11,7 @@ x-commun: &commun
       required: false
   environment:
     VEILLE_JO_URL_API_INTERNE: http://api:8000
+    VEILLE_JO_URL_RESUMEUR: http://resumeur:8100
   volumes:
     - ./donnees:/app/donnees
   restart: unless-stopped
@@ -28,7 +30,7 @@ services:
 
   interface:
     <<: *commun
-    command: streamlit run interface/app.py --server.port 8501 --server.address 0.0.0.0 --browser.gatherUsageStats false
+    command: streamlit run interface/app.py --server.port 8501 --server.address 0.0.0.0 --browser.gatherUsageStats false --server.maxUploadSize 10
     ports: ["8501:8501"]
     depends_on:
       api: {condition: service_healthy}
@@ -45,6 +47,19 @@ services:
     restart: on-failure:3            # s'arrête proprement si TELEGRAM_TOKEN n'est pas renseigné
     depends_on:
       api: {condition: service_healthy}
+
+  resumeur:                          # résumé CamemBERT (modèle d'environ 440 Mo, version locale seulement)
+    build:
+      context: .
+      dockerfile: resumeur/Dockerfile
+    image: veille-jo-resumeur:latest
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/sante', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
 
   prometheus:
     image: prom/prometheus:v2.53.0

@@ -20,7 +20,7 @@ sed "s/PORT_PUBLIC/$PORT/" /app/nginx.conf > /tmp/nginx.conf
 uvicorn api.main:app --host 127.0.0.1 --port 8000 --root-path /api &
 if [ -n "$TELEGRAM_TOKEN" ]; then python -m bot.bot & fi
 streamlit run interface/app.py --server.port 8501 --server.address 127.0.0.1 \
-    --server.headless true --browser.gatherUsageStats false &
+    --server.headless true --browser.gatherUsageStats false --server.maxUploadSize 10 &
 nginx -c /tmp/nginx.conf -g "daemon off;" &
 
 # Si un service s'arrête, on arrête le conteneur : l'hébergeur le relance.

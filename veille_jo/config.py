@@ -26,6 +26,8 @@ HEURE_COLLECTE = int(os.getenv("VEILLE_JO_HEURE_COLLECTE", "7"))  # collecte quo
 # Services
 URL_API_INTERNE = os.getenv("VEILLE_JO_URL_API_INTERNE", "http://localhost:8000")
 URL_SITE = os.getenv("VEILLE_JO_URL_SITE", "https://veille-jo.onrender.com")
+# Service de résumé CamemBERT (version Docker locale seulement) ; vide = indisponible (version en ligne)
+URL_RESUMEUR = os.getenv("VEILLE_JO_URL_RESUMEUR", "")
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
 
 # Chaîne Telegram publique où le bot publie chaque nouveau texte (ex. @veille_jo_dj ; le bot en est administrateur).
