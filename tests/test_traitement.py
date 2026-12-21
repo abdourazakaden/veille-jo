@@ -118,3 +118,28 @@ def test_article_en_chiffres_romains():
         "Est approuvé le budget prévisionnel de l'exercice 2018 de la CAMME."
     # « Article indique » n'est pas un article I
     assert resumer("Décret", "L'article indique la règle.\nArticle 2 : Fin.")["essentiel"].startswith("L'article indique")
+
+
+def test_intertitre_de_l_article_1er_retire():
+    corps = "Le présent décret attribue une dotation au Fonds de Développement Économique de Djibouti."
+    for debut in ("Article 1 : Objet\n", "Article 1er : OBJET.\n", "Article 1er : Dispositions générales ",
+                  "Article premier – Définitions :\n", "Article 1er : — Objet du protocole d'accord\n",
+                  "Article 1er : Création du Comité de Pilotage\n", "Article 1er : Champ d'application ",
+                  "Article 1er : Objet et dénomination "):
+        assert resumer("Décret", debut + corps + "\nArticle 2 : Fin.")["essentiel"] == corps, debut
+    # intertitre repris dans la phrase qui suit
+    texte = "Article 1er : PREMIER MINISTRE\nLe Premier Ministre assure la coordination.\nArticle 2 : Fin."
+    assert resumer("Décret", texte)["essentiel"] == "Le Premier Ministre assure la coordination."
+    # sans article 1er, deux intertitres de suite
+    texte = "ARRETE\nDéfinitions :\nPour l'application du présent arrêté, la ville comprend la zone urbaine."
+    assert resumer("Arrêté", texte)["essentiel"] == "Pour l'application du présent arrêté, la ville comprend la zone urbaine."
+
+
+def test_phrase_qui_commence_comme_un_intertitre_gardee():
+    for corps in ("Création au sein du Ministère de la Santé\nd'une direction de la prévention.",   # ligne coupée
+                  "Objet du présent décret : fixer les tarifs.",                                   # suite en minuscule
+                  "Création d'un comité de suivi.",                                               # rien après
+                  "Organisation Mondiale de la Santé : la République adhère à sa constitution.",
+                  "Sont nommés membres du conseil les personnes suivantes."):
+        attendu = " ".join(corps.split())
+        assert resumer("Décret", "Article 1er : " + corps + "\nArticle 2 : Fin.")["essentiel"] == attendu, corps

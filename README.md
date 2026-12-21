@@ -94,6 +94,8 @@ et `mots_cles`).
 ## Deux résumés : règles et CamemBERT
 
 Le résumé de production est extrait par une **règle** : l'article 1er du texte, qui porte en général la décision.
+Son intertitre éventuel (« Objet », « Dispositions générales », « Définitions »…, 2 % des textes depuis 1977) est
+retiré : le résumé commence par la phrase de l'article.
 Un second résumé, fait par un **modèle de langage**, est proposé en local :
 [`dangvantuan/sentence-camembert-base`](https://huggingface.co/dangvantuan/sentence-camembert-base),
 une version de CamemBERT entraînée à comparer des phrases (`veille_jo/resume_ia.py`).

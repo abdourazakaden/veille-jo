@@ -115,6 +115,37 @@ _ARTICLE_1 = re.compile(
 # plus l'article 1er trop tôt.
 _ANCIEN_NOUVEAU = re.compile(r"\s*au lieu de\s*:.{0,1500}?\blire\s*:\s*", flags=re.I | re.S)
 
+# Intertitre en tête de l'article 1er : « Article 1er : Objet\nLe présent décret… », « Dispositions générales »,
+# « Définitions »… (2 % des textes depuis 1977). Ce n'est pas le contenu de l'article : on le retire du résumé.
+# Une liste de mots plutôt que « toute ligne courte » : dans les anciens textes numérisés, une ligne courte est souvent
+# une phrase coupée. Après l'intertitre, le texte ne doit pas reprendre par une minuscule.
+_MOTS_INTERTITRE = (r"objet|objectifs?|but|dispositions?\s+g[ée]n[ée]rales?|d[ée]finitions?|champ\s+d['’]application|"
+                    r"cr[ée]ation|d[ée]nomination|si[èe]ge|missions?|attributions?|composition|organisation")
+# Sur la même ligne que la phrase (« Dispositions générales Les propositions… ») : seulement l'intertitre nu.
+_MOTS_SEULS = (r"objet|dispositions?\s+g[ée]n[ée]rales?|d[ée]finitions?|champ\s+d['’]application|cr[ée]ation|"
+               r"d[ée]nomination|missions?|attributions?")
+_DEBUT_INTERTITRE = r"^\s*(?:[—–-]\s*)?(?:de\s+l['’]\s*|du\s+|des\s+|de\s+la\s+)?"
+_MINUSCULES = "a-zàâäéèêëîïôöùûüç"
+_INTERTITRE = re.compile(
+    rf"{_DEBUT_INTERTITRE}(?:{_MOTS_INTERTITRE})\b(?:[ \t]+[^\s.:;]+){{0,8}}"         # « Création du Comité de pilotage »
+    rf"[ \t]*(?:\n|[.:][ \t]*\n?|[ \t][—–-][ \t]*)\s*(?=(?-i:[^\s{_MINUSCULES}]))"    # puis \n, « . », « : » ou « - »
+    rf"|{_DEBUT_INTERTITRE}(?:{_MOTS_SEULS})(?:\s+et\s+(?:{_MOTS_SEULS}))?[ \t]+"
+    rf"(?=(?-i:[A-ZÀÂÉÈÊÎÔÛÇ][{_MINUSCULES}]))",
+    flags=re.I)
+# Intertitre repris au début de la phrase qui suit : « Premier Ministre :\nLe Premier Ministre assure… ».
+_LIGNE_COURTE = re.compile(r"^\s*([^\n.:;]{3,60}?)[ \t]*[:.]?[ \t]*\n")
+
+
+def retirer_intertitre(corps):
+    m = _INTERTITRE.match(corps)
+    if m and corps[m.end():].strip():
+        return corps[m.end():]
+    m = _LIGNE_COURTE.match(corps)
+    if m and len(m.group(1).split()) <= 6 and \
+            sans_accents(m.group(1).strip()) in sans_accents(corps[m.end():m.end() + 80]):
+        return corps[m.end():]
+    return corps
+
 
 def nettoyer_titre(titre):
     t = re.sub(r"\s+", " ", titre or "").strip()
@@ -125,7 +156,8 @@ def nettoyer_titre(titre):
 def resumer(titre, texte, max_car=350):
     texte = _ANCIEN_NOUVEAU.sub(" ", texte if isinstance(texte, str) else "")
     m = _ARTICLE_1.search(texte)
-    corps = re.sub(r"\s+", " ", m.group(1) if m else texte).strip()
+    corps = retirer_intertitre(retirer_intertitre(m.group(1) if m else texte))    # « ARRETE\nDéfinitions :\n… »
+    corps = re.sub(r"\s+", " ", corps).strip()
     if len(corps) > max_car:
         coupe = corps[:max_car]
         corps = coupe[:coupe.rfind(" ")] + " …"
