@@ -200,6 +200,22 @@ python -m scripts.demo_bout_en_bout 272116
 curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/api/alertes/rejouer/272134
 ```
 
+## Rapport et soutenance
+
+Le dossier `rapport/` contient le rapport final (`Rapport_Veille_JO.pdf`, 15 pages, charte du site) et les
+diapositives de soutenance (`Soutenance_Veille_JO.pptx`, 9 diapositives, notes de l'orateur incluses). Les deux sont
+générés par des scripts, à relancer après une modification :
+
+```bash
+pip install reportlab python-pptx playwright
+python rapport/graphiques.py        # graphiques du rapport
+python rapport/schemas.py           # schémas d'architecture (navigateur Edge)
+python rapport/generer_rapport.py   # rapport PDF
+python rapport/generer_diapos.py    # diapositives PowerPoint
+```
+
+Icônes des diapositives : Tabler Icons (licence MIT).
+
 ## Tests et intégration continue
 
 ```bash
