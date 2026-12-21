@@ -118,6 +118,8 @@ et nous ne stockons aucun identifiant Telegram pour elle.
 # Toute la chaîne : le service oublie un texte récent, le recollecte sur journalofficiel.dj, le classe,
 # le résume et l'annonce dans la chaîne (par défaut le texte le plus récent, sinon ?texte_id=...)
 curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/api/alertes/test-complet
+# La même chose, présentée étape par étape pour une démonstration (mot de passe demandé sans s'afficher)
+python -m scripts.demo_bout_en_bout 272116
 # Seulement l'envoi : republier l'alerte d'un texte déjà collecté
 curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/api/alertes/rejouer/272134
 ```
