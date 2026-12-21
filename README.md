@@ -51,6 +51,17 @@ La base `donnees/veille_jo.db` doit exister : elle est créée par le notebook 0
 
 Le premier `docker compose up --build` télécharge environ 1 Go pour le service CamemBERT (PyTorch et le modèle).
 
+**Démonstration de la supervision**, sans CamemBERT ni bot (le bot en ligne utilise déjà le jeton Telegram : deux bots
+avec le même jeton se gênent) :
+
+```bash
+docker compose up -d api interface prometheus grafana
+```
+
+Ouvrir Grafana (http://localhost:3000, sans mot de passe : le tableau s'ouvre directement, rafraîchi toutes les 10 s),
+puis faire quelques prédictions sur le site (http://localhost:8501, page « Tester le modèle ») : les courbes
+« Requêtes » et « Prédictions par thème » bougent dans les 30 secondes. Arrêter avec `docker compose stop`.
+
 ## Tester le modèle sur un fichier
 
 Page « Tester le modèle » du site : on dépose un extrait du Journal officiel (PDF, Word ou texte, 10 Mo au maximum).

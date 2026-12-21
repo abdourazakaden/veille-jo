@@ -4,12 +4,15 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    TZ=Africa/Djibouti
+    TZ=Africa/Djibouti \
+    PIP_DEFAULT_TIMEOUT=120 \
+    PIP_RETRIES=10
 
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Cache pip conservé entre deux constructions : après une coupure réseau, rien n'est retéléchargé
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 
 COPY veille_jo/ veille_jo/
 COPY api/ api/

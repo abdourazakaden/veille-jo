@@ -164,9 +164,17 @@ def test_resume_camembert_avec_le_service(client, monkeypatch):
 
         def json(self):
             return {"resume": "Le présent décret organise les hôpitaux publics."}
+    from api import main
+
+    class Sante:
+        ok = True
     appels = []
     monkeypatch.setattr(config, "URL_RESUMEUR", "http://resumeur:8100")
+    monkeypatch.setattr(main, "_RESUMEUR", {"verifie_le": float("-inf"), "repond": False, "en_cours": False})
+    monkeypatch.setattr(requests, "get", lambda url, **k: Sante())
     monkeypatch.setattr(requests, "post", lambda url, **k: appels.append((url, k["json"])) or Reponse())
+    main.verifier_resumeur()                      # la vérification d'arrière-plan, faite ici sans attendre
+    assert client.get("/sante").json()["resume_ia"] is True
     r = client.get("/textes/1/resume-ia")
     assert r.status_code == 200 and r.json()["resume_ia"] == "Le présent décret organise les hôpitaux publics."
     assert appels[0][0] == "http://resumeur:8100/resumer" and appels[0][1]["titre"].startswith("Décret")
@@ -176,3 +184,48 @@ def test_resume_camembert_avec_le_service(client, monkeypatch):
         raise requests.ConnectionError("service arrêté")
     monkeypatch.setattr(requests, "post", panne)
     assert client.get("/textes/1/resume-ia").status_code == 502       # service arrêté : erreur claire
+
+
+def test_bouton_camembert_cache_si_le_service_ne_repond_pas(client, monkeypatch):
+    """Version Docker lancée sans le service « resumeur » : le site ne propose pas le résumé CamemBERT."""
+    import requests
+    from api import main
+
+    def injoignable(url, **_):
+        raise requests.ConnectionError("pas de service")
+    monkeypatch.setattr(config, "URL_RESUMEUR", "http://resumeur:8100")
+    monkeypatch.setattr(main, "_RESUMEUR", {"verifie_le": float("-inf"), "repond": True, "en_cours": False})
+    monkeypatch.setattr(requests, "get", injoignable)
+    main.verifier_resumeur()
+    assert client.get("/sante").json()["resume_ia"] is False
+    r = client.post("/predire", json={"titre": "Décret portant organisation des hôpitaux", "texte": ""}).json()
+    assert r["resume_ia"] is None
+
+
+def test_compteurs_par_theme_presents_des_le_demarrage(client):
+    """Les compteurs existent à 0 avant toute prédiction : sinon Grafana ne voit pas la première (panneau vide)."""
+    metriques = client.get("/metrics").text
+    assert 'veille_jo_predictions_total{theme="Affaires étrangères"}' in metriques
+    assert 'veille_jo_requetes_total{route="/predire",statut="200"}' in metriques
+
+
+def test_la_verification_du_resumeur_ne_bloque_pas(client, monkeypatch):
+    """Service CamemBERT introuvable (4 s pour chercher son nom) : /sante répond tout de suite, sans l'attendre."""
+    import threading
+    import time
+
+    import requests
+    from api import main
+    feu = threading.Event()
+
+    def lente(url, **_):
+        feu.wait(5)
+        raise requests.ConnectionError("nom introuvable")
+    monkeypatch.setattr(config, "URL_RESUMEUR", "http://resumeur:8100")
+    monkeypatch.setattr(main, "_RESUMEUR", {"verifie_le": float("-inf"), "repond": False, "en_cours": False})
+    monkeypatch.setattr(requests, "get", lente)
+    debut = time.perf_counter()
+    assert client.get("/sante").json()["resume_ia"] is False
+    assert client.get("/sante").status_code == 200        # une seule vérification à la fois
+    assert time.perf_counter() - debut < 3
+    feu.set()

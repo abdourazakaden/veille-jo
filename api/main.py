@@ -27,6 +27,8 @@ async def demarrage(app):
     le modèle qu'une fois. Avec Docker Compose, elle reste un service séparé (collecteur).
     En ligne, la base est retéléchargée à chaque réveil : cette collecte de rattrapage n'envoie pas d'alertes,
     sinon les textes déjà annoncés la veille repartiraient. Les alertes partent de /collecter (appel de GitHub)."""
+    modele.charger()        # au démarrage : la première requête ne paie pas le chargement (jusqu'à 15 s)
+    resumeur_disponible()   # première vérification du service CamemBERT, en arrière-plan
     planif = None
     if os.getenv("VEILLE_JO_COLLECTE_INTEGREE") == "1":
         from apscheduler.schedulers.background import BackgroundScheduler
@@ -99,7 +101,7 @@ def sante():
         n = c.execute("SELECT COUNT(*) FROM textes").fetchone()[0]
     _, fiche = modele.charger()
     return {"statut": "ok", "textes": n, "modele": fiche["version"], "algorithme": fiche["algorithme"],
-            "resume_ia": bool(config.URL_RESUMEUR)}
+            "resume_ia": resumeur_disponible()}
 
 
 @app.get("/themes", tags=["Textes"])
@@ -146,9 +148,32 @@ def texte(texte_id: int):
     return d
 
 
+_RESUMEUR = {"verifie_le": float("-inf"), "repond": False, "en_cours": False}
+
+
+def verifier_resumeur():
+    try:
+        repond = requests.get(f"{config.URL_RESUMEUR}/sante", timeout=2).ok
+    except requests.RequestException:
+        repond = False
+    _RESUMEUR.update(repond=repond, verifie_le=time.monotonic(), en_cours=False)
+
+
+def resumeur_disponible():
+    """Le service CamemBERT répond-il ? Sans lui, le site n'affiche pas le bouton « Résumé CamemBERT ».
+    Vérifié au plus une fois par minute, en arrière-plan : quand le service n'est pas lancé, chercher son nom prend
+    4 s, et le site (qui appelle /sante à chaque page) ne doit jamais attendre."""
+    if not config.URL_RESUMEUR:
+        return False
+    if time.monotonic() - _RESUMEUR["verifie_le"] > 60 and not _RESUMEUR["en_cours"]:
+        _RESUMEUR["en_cours"] = True
+        threading.Thread(target=verifier_resumeur, daemon=True).start()
+    return _RESUMEUR["repond"]
+
+
 def resume_ia(titre, texte):
     """Résumé CamemBERT demandé au service « resumeur » (version Docker locale). None s'il n'est pas disponible."""
-    if not config.URL_RESUMEUR:
+    if not resumeur_disponible():
         return None
     try:
         r = requests.post(f"{config.URL_RESUMEUR}/resumer", json={"titre": titre, "texte": texte or ""}, timeout=60)
