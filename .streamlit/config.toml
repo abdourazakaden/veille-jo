@@ -1,0 +1,21 @@
+# Thème de l'interface : couleurs et police dans l'esprit de journalofficiel.dj (bleu marine, Roboto),
+# sans en reprendre l'identité (Veille JO est un service non officiel).
+[theme]
+base = "light"
+primaryColor = "#003977"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F4F7"
+textColor = "#252525"
+linkColor = "#1B4471"
+borderColor = "#D9DDE3"
+font = "Roboto, 'Open Sans', 'Segoe UI', Arial, sans-serif"
+headingFont = "Roboto, 'Open Sans', 'Segoe UI', Arial, sans-serif"
+baseRadius = "0.2rem"
+buttonRadius = "0.2rem"
+showWidgetBorder = true
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+maxUploadSize = 10            # Mo : la même limite que nginx en ligne

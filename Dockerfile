@@ -17,6 +17,7 @@ RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 COPY veille_jo/ veille_jo/
 COPY api/ api/
 COPY interface/ interface/
+COPY .streamlit/ .streamlit/
 COPY bot/ bot/
 COPY scripts/ scripts/
 COPY modeles/ modeles/

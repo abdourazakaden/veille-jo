@@ -21,6 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY veille_jo/ veille_jo/
 COPY api/ api/
 COPY interface/ interface/
+COPY .streamlit/ .streamlit/
 COPY bot/ bot/
 COPY scripts/ scripts/
 COPY modeles/ modeles/

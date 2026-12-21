@@ -62,6 +62,17 @@ Ouvrir Grafana (http://localhost:3000, sans mot de passe : le tableau s'ouvre di
 puis faire quelques prédictions sur le site (http://localhost:8501, page « Tester le modèle ») : les courbes
 « Requêtes » et « Prédictions par thème » bougent dans les 30 secondes. Arrêter avec `docker compose stop`.
 
+## Le site
+
+Trois pages dans un menu en haut : « Fil d'actualité » (recherche, filtres, cartes des derniers textes),
+« Tester le modèle » (`/tester`) et « Statistiques » (`/statistiques`). Le lien `/tester?exemple=1` ouvre directement
+l'analyse d'un exemple, pratique en démonstration.
+
+La mise en page reprend les codes de lecture de journalofficiel.dj (bandeau de recherche bleu marine, cartes de
+textes, bloc de titre gris) pour que l'on s'y retrouve, mais garde sa propre identité : nom et logo Veille JO,
+aucun emblème officiel, et la mention « service non officiel » en haut et en bas de chaque page. Les couleurs et la
+police sont dans `.streamlit/config.toml`, le logo dans `interface/assets/`.
+
 ## Tester le modèle sur un fichier
 
 Page « Tester le modèle » du site : on dépose un extrait du Journal officiel (PDF, Word ou texte, 10 Mo au maximum).
