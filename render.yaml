@@ -17,3 +17,5 @@ services:
         sync: false
       - key: TELEGRAM_CANAL            # chaîne publique des alertes, ex. @veille_jo_dj (bot administrateur)
         sync: false
+      - key: HF_TOKEN                  # jeton Hugging Face (écriture) du dépôt privé des abonnements du bot
+        sync: false

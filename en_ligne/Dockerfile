@@ -9,7 +9,8 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=Africa/Djibouti MALLOC_ARENA_MAX=2 \
     VEILLE_JO_COLLECTE_INTEGREE=1 VEILLE_JO_MODELE_LEGER=1 \
     VEILLE_JO_LIEN_API=/api/docs \
-    VEILLE_JO_URL_BD=https://huggingface.co/datasets/Abdourazak56/veille-jo-donnees/resolve/main/veille_jo.db
+    VEILLE_JO_URL_BD=https://huggingface.co/datasets/Abdourazak56/veille-jo-donnees/resolve/main/veille_jo.db \
+    VEILLE_JO_DEPOT_ABONNES=Abdourazak56/veille-jo-abonnes
 
 RUN apt-get update && apt-get install -y --no-install-recommends nginx \
     && rm -rf /var/lib/apt/lists/*

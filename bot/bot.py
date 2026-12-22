@@ -12,7 +12,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
-from veille_jo import bd, config
+from veille_jo import abonnes_hf, bd, config
 from veille_jo.alertes import formater
 from veille_jo.traitement import THEMES
 
@@ -21,7 +21,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 CHAINE = (f"📢 <b>Chaîne {config.TELEGRAM_CANAL}</b> : chaque nouveau texte y est publié, avec un mot-clé par thème "
           "(#Finances, #Santé…) pour filtrer. Rejoignez-la : elle garde tous les textes, même quand notre "
-          "serveur redémarre (ce qui peut effacer les abonnements ci-dessous).\n\n"
+          "serveur redémarre.\n\n"
           if config.TELEGRAM_CANAL.startswith("@") else "")
 AIDE = ("<b>Veille JO</b> vous prévient quand un nouveau texte du Journal officiel de Djibouti concerne "
         "un thème qui vous intéresse.\n\n" + CHAINE +
@@ -67,6 +67,7 @@ async def basculer(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         else:
             con.execute("INSERT INTO abonnes (chat_id, theme) VALUES (?, ?)", (chat_id, theme))
             msg = f"Abonné : {theme}"
+    abonnes_hf.sauvegarder()             # en ligne : survit aux redémarrages du service gratuit
     await q.answer(msg)
     await q.edit_message_reply_markup(reply_markup=clavier(chat_id))
 

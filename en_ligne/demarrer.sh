@@ -16,6 +16,9 @@ with open('$BD.part', 'wb') as f:
 os.replace('$BD.part', '$BD')"
 fi
 
+# Les abonnements du bot sont sauvegardés dans un dépôt Hugging Face privé : on les relit avant de démarrer.
+python -m veille_jo.abonnes_hf charger || true
+
 sed "s/PORT_PUBLIC/$PORT/" /app/nginx.conf > /tmp/nginx.conf
 uvicorn api.main:app --host 127.0.0.1 --port 8000 --root-path /api &
 if [ -n "$TELEGRAM_TOKEN" ]; then python -m bot.bot & fi

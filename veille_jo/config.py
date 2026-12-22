@@ -35,4 +35,8 @@ TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
 TELEGRAM_CANAL = os.getenv("TELEGRAM_CANAL", "").strip()
 if TELEGRAM_CANAL and not TELEGRAM_CANAL.startswith(("@", "-")):
     TELEGRAM_CANAL = "@" + TELEGRAM_CANAL
+# Abonnements du bot sauvegardés dans un dépôt Hugging Face privé (version en ligne : le disque est effacé au
+# redémarrage). Vide = abonnements gardés dans la base locale seulement (veille_jo/abonnes_hf.py).
+DEPOT_ABONNES = os.getenv("VEILLE_JO_DEPOT_ABONNES", "").strip()
+HF_TOKEN = os.getenv("HF_TOKEN", "").strip()
 MAX_ALERTES = int(os.getenv("VEILLE_JO_MAX_ALERTES", "15"))   # au-delà, un seul message renvoie vers le site

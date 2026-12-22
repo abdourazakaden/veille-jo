@@ -139,17 +139,19 @@ Chaque jour à 7 h (Djibouti) : GitHub Actions (collecte.yml) réveille le servi
 
 Mise en place (une seule fois) :
 
-1. Base : `python -m scripts.publier_hf` publie la base allégée (154 Mo, sans HTML ni données personnelles)
+1. Base : `python -m scripts.publier_hf` publie la base allégée (36 Mo, sans HTML ni données personnelles)
    sur https://huggingface.co/datasets/Abdourazak56/veille-jo-donnees.
 2. Render : se connecter avec GitHub → **New → Blueprint** → choisir ce dépôt (Render lit `render.yaml`),
    puis donner une valeur à `VEILLE_JO_TOKEN_ADMIN` (et `TELEGRAM_TOKEN`, `TELEGRAM_CANAL` pour le bot et la chaîne).
 3. GitHub → Settings → Secrets and variables → Actions : secret `VEILLE_JO_TOKEN_ADMIN` (même valeur),
    variable `URL_VEILLE_JO` (adresse donnée par Render, ex. https://veille-jo.onrender.com).
+4. Abonnements du bot : sur Hugging Face, créer un jeton *fine-grained* avec le droit d'écriture sur le dépôt
+   **privé** `Abdourazak56/veille-jo-abonnes`, puis le donner à Render dans `HF_TOKEN`.
 
 Limites de l'offre gratuite : 512 Mo de mémoire (le conteneur en utilise environ 270), le service s'endort après
 15 min sans visite (30 à 60 s pour se réveiller), et le disque est effacé à chaque redémarrage : la base est
-retéléchargée puis complétée par la collecte, mais les signalements des utilisateurs et les abonnements personnels
-du bot sont perdus. C'est pourquoi les alertes passent par une chaîne Telegram (voir plus bas).
+retéléchargée puis complétée par la collecte. Les abonnements du bot sont sauvegardés à part, dans un dépôt Hugging
+Face privé (voir plus bas) ; les signalements des utilisateurs, eux, sont encore perdus au redémarrage.
 Prometheus et Grafana tournent avec Docker Compose ; en ligne, les métriques restent lisibles sur `/api/metrics`.
 
 ## Lancer sans Docker
@@ -175,7 +177,7 @@ Commandes du bot : `/start`, `/themes` (s'abonner), `/abonnements`, `/derniers`,
 
 **Alertes.** Chaque nouveau texte réglementaire est publié dans la chaîne, avec un mot-clé par thème et par type
 (`#Finances #Décret`) : dans la chaîne, toucher un mot-clé affiche tous les textes de ce thème. Les abonnés du bot
-reçoivent aussi les textes de leurs thèmes. Règles :
+reçoivent aussi les textes de leurs thèmes, en message privé. Règles :
 
 - les textes nominatifs (nominations, congés…) ne sont jamais annoncés ;
 - au plus 15 messages par collecte (`VEILLE_JO_MAX_ALERTES`), puis un seul message renvoie vers le site,
@@ -187,6 +189,13 @@ reçoivent aussi les textes de leurs thèmes. Règles :
 
 C'est Telegram qui garde la liste des membres de la chaîne : elle ne perd rien quand le service gratuit redémarre,
 et nous ne stockons aucun identifiant Telegram pour elle.
+
+**Abonnements du bot en ligne.** Le disque du service gratuit est effacé à chaque redémarrage : chaque abonnement ou
+désabonnement est donc recopié dans le fichier `abonnes.json` d'un dépôt Hugging Face **privé**
+(`Abdourazak56/veille-jo-abonnes`, variable `VEILLE_JO_DEPOT_ABONNES`), que le service relit au démarrage
+(`veille_jo/abonnes_hf.py`). Il faut un jeton Hugging Face avec droit d'écriture sur ce dépôt (`HF_TOKEN`). Les
+identifiants Telegram n'apparaissent jamais dans la base publique. Sans ces variables (version locale), la base
+locale garde les abonnements.
 
 **Tester sans attendre une nouvelle publication du JO** (réservé à l'administrateur, aussi depuis `/api/docs`) :
 
@@ -203,7 +212,7 @@ curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/a
 ## Rapport et soutenance
 
 Le dossier `rapport/` contient le rapport final (`Rapport_Veille_JO.pdf`, 15 pages, charte du site) et les
-diapositives de soutenance (`Soutenance_Veille_JO.pptx`, 9 diapositives, notes de l'orateur incluses). Les deux sont
+diapositives de soutenance (`Soutenance_Veille_JO.pptx`, 15 diapositives, notes de l'orateur incluses). Les deux sont
 générés par des scripts, à relancer après une modification :
 
 ```bash
