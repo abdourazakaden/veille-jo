@@ -1,10 +1,99 @@
-# Veille JO — veille automatique du Journal officiel de Djibouti
+# Veille JO : veille automatique du Journal officiel de Djibouti
 
-Projet du cours « Déploiement des modèles IA » (M. Mephu) — Mahamoud Isman Robleh et Abdourazak Aden Abdillahi, M2 IA sectorielle, Université de Djibouti.
+[![CI/CD Veille JO](https://github.com/abdourazakaden/veille-jo/actions/workflows/ci.yml/badge.svg)](https://github.com/abdourazakaden/veille-jo/actions/workflows/ci.yml)
 
-Chaque matin, le système récupère les nouveaux textes publiés sur journalofficiel.dj, détermine leur type (loi, décret, arrêté…) et leur thème (13 thèmes), en fait un court résumé et le publie dans une chaîne Telegram publique (et chez les abonnés du bot).
+Projet du module « Déploiement des modèles d'IA » (Pr Mephu), Master 2 Intelligence artificielle sectorielle,
+Université de Djibouti, décembre 2026. Réalisé par **Mahamoud Isman Robleh** et **Abdourazak Aden Abdillahi**.
 
 > Service non officiel : seul le texte publié au Journal officiel fait foi.
+
+## En bref
+
+Le Journal officiel de la République de Djibouti met en ligne une centaine de textes par mois, sans moyen pour un
+lecteur d'être prévenu de ceux qui le concernent. Chaque matin, Veille JO :
+
+1. **collecte** les nouveaux textes par l'API publique de journalofficiel.dj ;
+2. **classe** chaque texte : son type (loi, décret, arrêté…) par une règle sur le titre, son thème (13 thèmes) par un
+   modèle TF-IDF + SVM calibré ;
+3. **résume** le texte par son article 1er, qui porte la décision : rien n'est inventé ;
+4. **diffuse** le résultat sur un site web, dans une chaîne Telegram publique et auprès des abonnés d'un bot.
+
+Le service est en ligne, testé et déployé automatiquement à chaque modification, supervisé, et son modèle n'est
+remplacé que par un modèle au moins aussi bon. Tout tourne sur des offres gratuites.
+
+## Liens
+
+| Ressource | Adresse |
+|---|---|
+| Site en ligne | https://veille-jo.onrender.com (30 à 60 s au premier chargement : le service gratuit s'endort) |
+| Analyse d'un exemple | https://veille-jo.onrender.com/tester?exemple=1 |
+| Documentation de l'API | https://veille-jo.onrender.com/api/docs |
+| Chaîne Telegram | https://t.me/veille_jo_dj |
+| Bot Telegram | https://t.me/veille_jo_dj_bot |
+| Rapport (PDF, 38 pages) | [rapport/Rapport_Veille_JO.pdf](rapport/Rapport_Veille_JO.pdf) |
+| Diapositives de soutenance | [rapport/Soutenance_Veille_JO_v2.pptx](rapport/Soutenance_Veille_JO_v2.pptx) |
+| Base de données publique | https://huggingface.co/datasets/Abdourazak56/veille-jo-donnees |
+
+## Résultats
+
+| Objectif de la proposition | Cible | Résultat |
+|---|---|---|
+| Type de texte | exactitude ≥ 95 % | **98,8 %** (F1 macro 0,995), par une règle sur le titre |
+| Thème | F1 macro ≥ 0,80 | **0,838** sur 2 456 textes de test ; 0,833 ± 0,010 en validation croisée |
+| Résumé | fidélité ≥ 4/5 | 0 % de nombre inventé, article 1er couvert à 100 % (50 textes) ; note humaine à faire |
+| Fraîcheur | moins de 24 h | collecte chaque matin à 7 h, heure de Djibouti |
+| Rapidité | moins de 2 s par texte | 0,33 ms pour le thème ; en ligne, `/textes` en 0,5 s |
+| Fiabilité | 99 % des jours | trop tôt pour conclure (en ligne depuis le 19 décembre 2026) |
+
+Données : 58 240 textes collectés, dont 12 279 étiquetés en 13 thèmes par supervision faible, à partir du ministère
+signataire. Cinq modèles ont été comparés sur le même découpage ; la comparaison, refaite dans Orange selon le
+protocole du cours (`validation_orange/`), donne les mêmes conclusions.
+
+## Ce que couvre le projet
+
+| Étape du cycle de vie | Réalisation |
+|---|---|
+| Données | collecte complète (notebook 01), analyse et qualité (02), étiquettes de thème par supervision faible |
+| Modèles | comparaison (03), seuil « Incertain », explication de chaque décision, résumé par règles comparé à CamemBERT (04) |
+| Industrialisation | paquet Python commun `veille_jo`, API FastAPI, 7 services Docker Compose |
+| Tests et CI/CD | 71 tests ; GitHub Actions teste, construit les images et ne laisse Render déployer que si tout est vert |
+| Mise en ligne | Render (site et API derrière nginx), Hugging Face (base publique, abonnements privés), collecte quotidienne par GitHub Actions |
+| Supervision | Prometheus et Grafana : latence, collectes, dérive du modèle (confiance des 100 derniers textes) |
+| Maintenance | réentraînement contrôlé, registre des modèles, retour arrière en une commande |
+
+## Organisation du dépôt
+
+| Dossier ou fichier | Contenu |
+|---|---|
+| `notebooks/` | l'étude : collecte, exploration et qualité, modèles, résumés |
+| `veille_jo/` | paquet commun : traitement, modèle et modèle allégé (numpy), chaîne quotidienne, lecture des PDF et Word, métriques, base |
+| `api/` | API FastAPI |
+| `interface/` | site Streamlit : fil d'actualité, test d'un fichier, statistiques |
+| `bot/` | bot Telegram et alertes de la chaîne |
+| `scripts/` | collecteur, prédiction de toute la base, réentraînement, export du modèle allégé, publication sur Hugging Face, démonstration de bout en bout |
+| `resumeur/` | service de résumé CamemBERT (version Docker locale) |
+| `modeles/` | modèles versionnés, leurs fiches, le registre et la version en production |
+| `deploiement/`, `en_ligne/` | Prometheus et Grafana ; image en ligne (nginx, site et API) |
+| `tests/` | les 71 tests automatiques |
+| `validation_orange/` | validation du modèle dans Orange : script, workflow `.ows`, résultats |
+| `.github/workflows/` | `ci.yml` (tests, images, déploiement) et `collecte.yml` (collecte quotidienne) |
+| `rapport/` | rapport final et diapositives de soutenance (icônes : Tabler Icons, licence MIT) |
+| `Rapport_projet_Veille_JO.pdf` | proposition de projet |
+| `Choix_outils_et_validation_Orange.pdf` | choix des outils selon la grille du cours et validation dans Orange |
+
+## Démarrage rapide
+
+```bash
+copy .env.exemple .env           # puis y mettre le jeton du bot Telegram
+docker compose up -d --build     # les 7 services
+pip install -r requirements-dev.txt
+pytest                           # les 71 tests
+```
+
+Site : http://localhost:8501 · API : http://localhost:8000/docs · Grafana : http://localhost:3000.
+La suite détaille chaque partie.
+
+---
 
 ## Architecture
 
@@ -30,7 +119,7 @@ journalofficiel.dj (API WordPress)
 | `notebooks/03_modeles.ipynb` | Comparaison des modèles, choix, seuil, résumé, sauvegarde du modèle |
 | `notebooks/04_resumes.ipynb` | Résumé par règles ou par CamemBERT : mesures sur 50 textes, grille de notation à l'aveugle |
 
-Résultats du modèle retenu (jeu de test) : accuracy 0,892, F1 macro 0,840 ; règle du type : F1 macro 0,995.
+Résultats du modèle en production, theme_v2 (jeu de test) : accuracy 0,891, F1 macro 0,838 ; règle du type : F1 macro 0,995.
 
 ## Lancer avec Docker (recommandé)
 
@@ -208,15 +297,6 @@ python -m scripts.demo_bout_en_bout 272116
 # Seulement l'envoi : republier l'alerte d'un texte déjà collecté
 curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/api/alertes/rejouer/272134
 ```
-
-## Rapport et soutenance
-
-Le dossier `rapport/` contient :
-
-- `Rapport_Veille_JO.pdf` : le rapport final, rédigé en LaTeX (38 pages) ;
-- `Soutenance_Veille_JO_v2.pptx` : les diapositives de soutenance (12 diapositives).
-
-Icônes des diapositives : Tabler Icons (licence MIT).
 
 ## Tests et intégration continue
 
