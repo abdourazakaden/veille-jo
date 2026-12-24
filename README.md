@@ -211,17 +211,10 @@ curl -X POST -H "X-Token: <mot de passe admin>" https://veille-jo.onrender.com/a
 
 ## Rapport et soutenance
 
-Le dossier `rapport/` contient le rapport final (`Rapport_Veille_JO.pdf`, 15 pages, charte du site) et les
-diapositives de soutenance (`Soutenance_Veille_JO.pptx`, 15 diapositives, notes de l'orateur incluses). Les deux sont
-générés par des scripts, à relancer après une modification :
+Le dossier `rapport/` contient :
 
-```bash
-pip install reportlab python-pptx playwright
-python rapport/graphiques.py        # graphiques du rapport
-python rapport/schemas.py           # schémas d'architecture (navigateur Edge)
-python rapport/generer_rapport.py   # rapport PDF
-python rapport/generer_diapos.py    # diapositives PowerPoint
-```
+- `Rapport_Veille_JO.pdf` : le rapport final, rédigé en LaTeX (38 pages) ;
+- `Soutenance_Veille_JO_v2.pptx` : les diapositives de soutenance (12 diapositives).
 
 Icônes des diapositives : Tabler Icons (licence MIT).
 
@@ -232,7 +225,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-61 tests : règles de traitement, lecture des fichiers déposés (PDF et Word fabriqués dans le test), routes de l'API, alertes Telegram (sans rien envoyer), résumé CamemBERT (avec un encodeur factice, sans télécharger le modèle), non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
+71 tests : règles de traitement, lecture des fichiers déposés (PDF et Word fabriqués dans le test), routes de l'API, alertes Telegram (sans rien envoyer), sauvegarde des abonnements du bot (sans réseau), résumé CamemBERT (avec un encodeur factice, sans télécharger le modèle), non-régression du modèle, équivalence du modèle allégé. Le modèle déployé doit retrouver le score noté dans sa fiche sur l'échantillon de 500 textes (fichier intact, bonne préparation) ; la comparaison avec la version précédente est faite à la promotion, sur les 2 456 textes de test. Sur GitHub, `.github/workflows/ci.yml` lance ces tests, construit les deux images Docker et vérifie qu'elles démarrent ; Render ne redéploie que si tout est vert.
 
 ## Boucle de réentraînement
 
