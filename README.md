@@ -41,9 +41,9 @@ remplacé que par un modèle au moins aussi bon. Tout tourne sur des offres grat
 | Type de texte | exactitude ≥ 95 % | **98,8 %** (F1 macro 0,995), par une règle sur le titre |
 | Thème | F1 macro ≥ 0,80 | **0,838** sur 2 456 textes de test ; 0,833 ± 0,010 en validation croisée |
 | Résumé | fidélité ≥ 4/5 | 0 % de nombre inventé, article 1er couvert à 100 % (50 textes) ; note humaine à faire |
-| Fraîcheur | moins de 24 h | collecte chaque matin à 7 h, heure de Djibouti |
+| Fraîcheur | moins de 24 h | collecte programmée chaque jour à 7 h (heure de Djibouti) ; GitHub la lance avec quelques heures de retard, toujours dans la journée |
 | Rapidité | moins de 2 s par texte | 0,33 ms pour le thème ; en ligne, `/textes` en 0,5 s |
-| Fiabilité | 99 % des jours | trop tôt pour conclure (en ligne depuis le 19 décembre 2026) |
+| Fiabilité | 99 % des jours | trop tôt pour conclure : 1 échec pendant la mise en place (20/12), puis 4 succès sur 4 (21 au 24/12) |
 
 Données : 58 240 textes collectés, dont 12 279 étiquetés en 13 thèmes par supervision faible, à partir du ministère
 signataire. Cinq modèles ont été comparés sur le même découpage ; la comparaison, refaite dans Orange selon le
